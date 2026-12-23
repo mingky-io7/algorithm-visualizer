@@ -21,13 +21,24 @@ class Limiter:
         self.today_count = 0
         self.lock = threading.Lock()
 
+    def _check_day(self, now):
+        today = datetime.fromtimestamp(now, KST).date()
+        if today != self.day:
+            self.day, self.today_count = today, 0
+        if self.today_count >= self.per_day:
+            raise LimitExceeded("오늘 준비된 AI 사용 횟수를 모두 썼습니다. 내일 다시 이용해 주세요.")
+
+    def use_extra(self):
+        """이미 허락받은 작업이 AI를 더 부를 때 쓴다. 하루 횟수만 센다."""
+        with self.lock:
+            self._check_day(self.clock())
+            self.today_count += 1
+
     def use(self, visitor):
         """한 번 사용한다. 한도를 넘으면 세지 않고 LimitExceeded를 발생시킨다."""
         with self.lock:
             now = self.clock()
-            today = datetime.fromtimestamp(now, KST).date()
-            if today != self.day:
-                self.day, self.today_count = today, 0
+            self._check_day(now)
             for key in list(self.recent):
                 times = self.recent[key]
                 while times and now - times[0] >= 60:
@@ -35,8 +46,6 @@ class Limiter:
                 if not times:
                     del self.recent[key]
 
-            if self.today_count >= self.per_day:
-                raise LimitExceeded("오늘 준비된 AI 사용 횟수를 모두 썼습니다. 내일 다시 이용해 주세요.")
             times = self.recent.get(visitor, deque())
             if len(times) >= self.per_minute:
                 wait = int(60 - (now - times[0])) + 1

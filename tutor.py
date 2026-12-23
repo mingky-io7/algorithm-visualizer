@@ -91,6 +91,27 @@ def stream_answer(messages, client=None):
         raise TutorError("답변이 완성되지 않았습니다. 질문을 바꿔서 다시 물어봐 주세요.")
 
 
+def generate_json(prompt, system, model, failure, client=None):
+    """model 형식에 맞는 답을 받는다. 형식이 틀리면 한 번만 다시 요청한다."""
+    client = client or make_client()
+    for _ in range(2):
+        with readable_errors():
+            response = client.models.generate_content(
+                model=MODEL,
+                contents=prompt,
+                config={
+                    "system_instruction": system,
+                    "response_mime_type": "application/json",
+                    "response_json_schema": model.model_json_schema(),
+                },
+            )
+        try:
+            return model.model_validate_json(response.text or "")
+        except ValidationError:
+            continue
+    raise TutorError(failure)
+
+
 # ---------- 퀴즈 ----------
 
 QUIZ_SYSTEM = """당신은 알고리즘을 처음 배우는 학생에게 객관식 문제를 내는 선생님입니다.
@@ -120,8 +141,7 @@ class Quiz(BaseModel):
 
 
 def make_quiz(algorithm, asked=(), client=None):
-    """객관식 문제 하나를 만든다. 형식이 틀리면 한 번만 다시 요청한다."""
-    client = client or make_client()
+    """객관식 문제 하나를 만든다."""
     info = ALGORITHMS[algorithm]
     c = info["complexity"]
     lines = [
@@ -137,24 +157,9 @@ def make_quiz(algorithm, asked=(), client=None):
     ]
     if asked:
         lines += ["이미 낸 문제이니 다른 내용으로 내세요:", *(f"- {q}" for q in asked)]
-    for _ in range(2):
-        with readable_errors():
-            response = client.models.generate_content(
-                model=MODEL,
-                contents="\n".join(lines),
-                config={
-                    "system_instruction": QUIZ_SYSTEM,
-                    "response_mime_type": "application/json",
-                    "response_json_schema": Quiz.model_json_schema(),
-                },
-            )
-        try:
-            quiz = Quiz.model_validate_json(response.text or "")
-        except ValidationError:
-            continue
-        # AI는 정답을 특정 위치에 몰아 두는 경향이 있어 보기를 섞는다
-        correct = quiz.choices[quiz.answer]
-        random.shuffle(quiz.choices)
-        quiz.answer = quiz.choices.index(correct)
-        return quiz
-    raise TutorError("문제를 만들지 못했습니다. 다시 시도해 주세요.")
+    quiz = generate_json("\n".join(lines), QUIZ_SYSTEM, Quiz, "문제를 만들지 못했습니다. 다시 시도해 주세요.", client)
+    # AI는 정답을 특정 위치에 몰아 두는 경향이 있어 보기를 섞는다
+    correct = quiz.choices[quiz.answer]
+    random.shuffle(quiz.choices)
+    quiz.answer = quiz.choices.index(correct)
+    return quiz

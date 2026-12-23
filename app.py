@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import agent
 import algorithms
 import limits
 import tutor
@@ -21,6 +22,7 @@ load_dotenv(BASE / ".env")  # GEMINI_API_KEY를 읽는다
 
 app = FastAPI(title="알고리즘 시각화")
 limiter = limits.Limiter()
+plans = agent.PlanStore()
 
 Value = Annotated[int, Field(ge=1, le=99)]
 Numbers = Annotated[list[Value], Field(min_length=2, max_length=16)]
@@ -49,6 +51,16 @@ class QuizRequest(BaseModel):
     asked: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=5)
 
 
+class PlanRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=300)
+    feedback: str | None = Field(default=None, max_length=300)
+    plan_id: str | None = Field(default=None, max_length=64)
+
+
+class ApproveRequest(BaseModel):
+    plan_id: str = Field(max_length=64)
+
+
 def limit_ai(request: Request):
     """공개 서버(AI_LIMIT=on)에서만 AI 사용 횟수를 센다."""
     if os.environ.get("AI_LIMIT") != "on":
@@ -61,6 +73,18 @@ def limit_ai(request: Request):
         limiter.use(visitor)
     except limits.LimitExceeded as e:
         raise HTTPException(429, str(e)) from e
+
+
+def ndjson(events):
+    """일어난 일을 한 줄에 JSON 하나씩 보낸다. 중간에 난 오류도 한 줄로 알린다."""
+    def lines():
+        try:
+            for event in events:
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except (tutor.TutorError, limits.LimitExceeded) as e:
+            yield json.dumps({"error": str(e)}, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
 
 
 def run_or_422(req):
@@ -85,7 +109,6 @@ def run_algorithm(req: RunRequest):
 
 @app.post("/api/chat", dependencies=[Depends(limit_ai)])
 def chat(req: ChatRequest):
-    """답변을 한 줄에 JSON 하나씩(NDJSON) 보낸다."""
     steps = run_or_422(req)
     if req.step >= len(steps):
         raise HTTPException(422, "없는 단계입니다")
@@ -98,14 +121,7 @@ def chat(req: ChatRequest):
          "array": current["array"], "message": current["message"]},
     )
 
-    def events():
-        try:
-            for text in tutor.stream_answer(messages):
-                yield json.dumps({"text": text}, ensure_ascii=False) + "\n"
-        except tutor.TutorError as e:
-            yield json.dumps({"error": str(e)}, ensure_ascii=False) + "\n"
-
-    return StreamingResponse(events(), media_type="application/x-ndjson")
+    return ndjson({"text": text} for text in tutor.stream_answer(messages))
 
 
 @app.post("/api/quiz", dependencies=[Depends(limit_ai)])
@@ -114,6 +130,32 @@ def quiz(req: QuizRequest) -> tutor.Quiz:
         return tutor.make_quiz(req.algorithm, req.asked)
     except tutor.TutorError as e:
         raise HTTPException(503, str(e)) from e
+
+
+@app.post("/api/agent/plan", dependencies=[Depends(limit_ai)])
+def agent_plan(req: PlanRequest):
+    """목표를 실험 계획으로 바꾼다. 여기서는 실험하지 않고, 사람의 승인을 기다린다."""
+    waiting = plans.take(req.plan_id) if req.plan_id else None  # 고쳐 달라고 한 계획은 버린다
+    try:
+        plan = agent.make_plan(req.goal, req.feedback, waiting[1] if waiting else None)
+    except tutor.TutorError as e:
+        raise HTTPException(503, str(e)) from e
+    if not plan.possible:
+        return {"possible": False, "reason": plan.reason}
+    return {"possible": True, "plan_id": plans.add(req.goal, plan), "condition": plan.condition,
+            "steps": plan.steps, "algorithm": plan.algorithm, "rival": plan.rival,
+            "tools": {name: text for name, (_, text) in agent.TOOLS.items()},
+            "max_turns": agent.MAX_TURNS}
+
+
+@app.post("/api/agent/run", dependencies=[Depends(limit_ai)])
+def agent_run(req: ApproveRequest):
+    """승인된 계획만 실행한다. 승인을 기다리던 계획이 아니면 거절한다."""
+    waiting = plans.take(req.plan_id)
+    if not waiting:
+        raise HTTPException(409, "승인할 계획이 없습니다. 계획을 다시 만들어 주세요.")
+    count = limiter.use_extra if os.environ.get("AI_LIMIT") == "on" else lambda: None
+    return ndjson(agent.run(*waiting, before_call=count))
 
 
 @app.get("/")
