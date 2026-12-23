@@ -24,6 +24,7 @@
     <button type="button" data-mode="watch">구경하기</button>
     <button type="button" data-mode="challenge">도전하기</button>
     <button type="button" data-mode="compare">비교하기</button>
+    <button type="button" data-mode="agent">실험 Agent</button>
   </div>
   <nav id="tabs" aria-label="알고리즘 선택"></nav>
 </header>
@@ -89,6 +90,28 @@
     <p class="hint">키보드: 스페이스 재생·멈춤, ← → 한 단계씩 이동</p>
   </section>
 
+  <section class="agent" aria-label="실험 Agent">
+    <ol id="agent-steps">
+      <li>문제 적기</li><li>계획 승인</li><li>Agent 작업</li><li>결과 검증</li>
+    </ol>
+    <form id="goal-form">
+      <label class="grow">어떤 배열을 찾아 줄까요?
+        <input id="goal" maxlength="300" placeholder="예: 버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열" autocomplete="off" required>
+      </label>
+      <button type="submit" class="main">계획 세우기</button>
+    </form>
+    <div id="goal-examples">
+      <button type="button">버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열을 찾아줘</button>
+      <button type="button">숫자 8개로 퀵 정렬이 가장 느려지는 배열을 찾아줘</button>
+      <button type="button">선형 탐색이 이진 탐색보다 빠른 경우를 찾아줘</button>
+    </div>
+    <p id="agent-status" role="status"></p>
+    <div id="plan"></div>
+    <ol id="agent-log"></ol>
+    <div id="agent-result"></div>
+    <div id="records"></div>
+  </section>
+
   <section id="result" aria-live="polite" hidden></section>
 
   <section class="code single" aria-label="코드">
@@ -131,5 +154,6 @@
 </dialog>
 <script src="/static/game.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/agent.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ const panels = [...document.querySelectorAll(".panel")].map((root) => ({
 
 let algorithms = [];
 let current = null; // 선택한 알고리즘
-let mode = "watch"; // watch(구경), challenge(도전), compare(비교)
+let mode = "watch"; // watch(구경), challenge(도전), compare(비교), agent(실험 Agent)
 let input = null; // 지금 단계들을 만든 입력값 { algorithm, numbers, target }
 let total = 0; // 두 화면 중 더 긴 쪽의 단계 수. 불러오는 중이면 0
 let index = 0;
@@ -27,17 +27,36 @@ function el(tag, className = "", text = "") {
   return node;
 }
 
-async function post(url, body) {
+async function post(url, body, signal) {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok) {
     const { detail } = await res.json().catch(() => ({}));
     throw new Error(typeof detail === "string" ? detail : `서버가 요청을 처리하지 못했습니다(${res.status}).`);
   }
   return res;
+}
+
+/** 한 줄에 JSON 하나씩 오는 응답을 읽어 onEvent에 넘긴다. */
+async function readEvents(res, onEvent) {
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      const event = JSON.parse(line);
+      if (event.error) throw new Error(event.error);
+      onEvent(event);
+    }
+  }
 }
 
 const byKey = (key) => algorithms.find((a) => a.key === key);
@@ -115,7 +134,11 @@ function setMode(next) {
   $("main").dataset.mode = mode;
   for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
   $("result").hidden = true;
-  load();
+  $("tabs").hidden = mode === "agent";
+  if (mode !== "agent") return load();
+  stop();
+  clearChallenge();
+  runId++; // 오고 있던 단계는 버린다
 }
 
 // ---------- 그리기와 재생 ----------
@@ -406,22 +429,11 @@ async function ask(question) {
   let answer = "";
   try {
     const res = await post("/api/chat", { ...input, step: index, question, history });
-    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = "";
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += value;
-      const lines = buffer.split("\n");
-      buffer = lines.pop();
-      for (const line of lines) {
-        const event = JSON.parse(line);
-        if (event.error) throw new Error(event.error);
-        answer += event.text;
-        reply.textContent = answer;
-        $("log").scrollTop = $("log").scrollHeight;
-      }
-    }
+    await readEvents(res, (event) => {
+      answer += event.text;
+      reply.textContent = answer;
+      $("log").scrollTop = $("log").scrollHeight;
+    });
     if (!answer) throw new Error("답변을 받지 못했습니다. 다시 물어봐 주세요.");
     history = [...history, { role: "user", content: question }, { role: "assistant", content: answer.slice(0, 8000) }].slice(-20);
   } catch (e) {
@@ -544,4 +556,5 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
   }));
   $("modes").firstElementChild.setAttribute("aria-pressed", true);
   select("bubble");
+  startAgent();
 })();
