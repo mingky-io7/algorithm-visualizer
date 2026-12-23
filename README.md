@@ -4,6 +4,8 @@
 
 정렬과 탐색 알고리즘이 입체 블록으로 움직이는 과정을 한 단계씩 보여 주고, 막히는 부분은 AI에게 물어볼 수 있는 학습용 웹사이트입니다.
 
+**바로 써 보기: https://mingky-io7.github.io/algorithm-visualizer/**
+
 ![퀵 정렬 화면](docs/screenshot.png)
 
 ## 실험 Agent
@@ -78,6 +80,15 @@ flowchart LR
 
 ## 실행 방법
 
+### 가장 쉬운 방법: HTML 파일 하나로 열기
+
+[`algorithm-visualizer.html`](algorithm-visualizer.html)을 내려받아 더블클릭하거나, [공개 주소](https://mingky-io7.github.io/algorithm-visualizer/)로 접속하면 됩니다. 파이썬 설치나 서버가 필요 없습니다.
+
+- 시각화, 도전, 비교는 바로 쓸 수 있습니다.
+- 실험 Agent, AI 도우미, 퀴즈는 오른쪽 위 `AI 키 넣기`에서 각자 만든 [Gemini API 키](https://aistudio.google.com/api-keys)를 넣으면 됩니다. 키는 그 탭에만 보관되고, 탭을 닫으면 지워집니다.
+
+### 서버로 실행하기
+
 Python 3.12에서 확인했습니다. Windows PowerShell 기준입니다.
 
 ```powershell
@@ -124,11 +135,14 @@ GitHub에 코드를 올릴 때마다 자동으로도 실행됩니다. AI 테스�
 - 도전 모드의 정답이 알고리즘의 실제 다음 행동과 같은지
 - 비교·쓰기 횟수가 손으로 센 값과 같은지
 - 형식이 틀린 AI 퀴즈를 걸러 내는지, 사용 횟수 제한이 맞게 동작하는지
+- HTML 파일의 계산이 파이썬과 똑같은지, 최신 코드로 만들어졌는지
 - 잘못된 입력과 AI 오류를 제대로 처리하는지
 
 ## 배포
 
-[Render](https://render.com)에서 Blueprint로 이 저장소를 연결하면 `render.yaml` 설정으로 배포됩니다. `GEMINI_API_KEY`는 Render 화면에서 직접 입력합니다.
+공개 주소는 GitHub Pages가 `algorithm-visualizer.html`을 그대로 보여 주는 것입니다. `main`에 올리면 자동으로 갱신됩니다.
+
+서버 버전도 따로 배포할 수 있습니다. [Render](https://render.com)에서 Blueprint로 이 저장소를 연결하면 `render.yaml` 설정으로 배포됩니다. `GEMINI_API_KEY`는 Render 화면에서 직접 입력합니다.
 
 공개 서버에서는 `AI_LIMIT=on`으로 AI 사용을 한 사람당 1분에 5번, 전체 하루 200번으로 제한합니다. 실험 Agent는 AI를 부를 때마다 하루 횟수에 포함됩니다. 횟수는 메모리에 저장하므로 서버가 다시 켜지면 초기화됩니다. 무료 서버는 15분 동안 접속이 없으면 잠들고, 다음 첫 접속은 1분쯤 걸립니다.
 
@@ -142,6 +156,8 @@ GitHub에 코드를 올릴 때마다 자동으로도 실행됩니다. AI 테스�
 | `limits.py` | 공개 서버의 AI 사용 횟수 제한 |
 | `app.py` | FastAPI 서버 |
 | `static/` | 화면(HTML, CSS, JavaScript) |
+| `algorithm-visualizer.html` | 서버 없이 열리는 파일. `python build_html.py`로 만듦 |
+| `standalone/` | 위 파일에서 서버가 할 일을 대신하는 JavaScript |
 | `tests/` | pytest 테스트 |
 | `.github/workflows/test.yml` | GitHub 자동 테스트 |
 | `render.yaml` | Render 배포 설정 |
