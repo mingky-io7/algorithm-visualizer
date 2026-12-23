@@ -9,11 +9,14 @@
 </head>
 <body>
 <header>
-  <h1>알고리즘 한 걸음씩</h1>
+  <div class="top">
+    <h1>알고리즘 한 걸음씩</h1>
+    <button type="button" id="compare" aria-pressed="false">비교하기</button>
+  </div>
   <nav id="tabs" aria-label="알고리즘 선택"></nav>
 </header>
 
-<main>
+<main id="main">
   <section class="stage" aria-label="시각화">
     <form id="inputs">
       <label class="grow">숫자 2~16개 (1~99)
@@ -27,8 +30,28 @@
     </form>
     <p id="form-error" role="alert"></p>
 
-    <div id="bars" role="img"></div>
-    <p id="message" aria-live="polite"></p>
+    <div id="panels">
+      <article class="panel">
+        <h2 class="panel-name" hidden></h2>
+        <div class="bars" role="img"></div>
+        <p class="counts"></p>
+        <p class="message" aria-live="polite"></p>
+      </article>
+      <article class="panel" hidden>
+        <label class="rival">비교할 상대 <select id="rival"></select></label>
+        <div class="bars" role="img"></div>
+        <p class="counts"></p>
+        <p class="message"></p>
+      </article>
+    </div>
+
+    <ul class="legend" aria-label="막대 색 설명">
+      <li class="compare"><i></i>비교</li>
+      <li class="swap sort-only"><i></i>이동</li>
+      <li class="pivot sort-only"><i></i>기준</li>
+      <li class="done sort-only"><i></i>확정</li>
+      <li class="found search-only"><i></i>찾음</li>
+    </ul>
 
     <div class="controls">
       <button type="button" id="first">처음</button>
@@ -40,28 +63,37 @@
     <label class="progress"><span id="count"></span>
       <input id="seek" type="range" min="0" value="0" aria-label="단계 이동">
     </label>
+    <p class="hint">키보드: 스페이스 재생·멈춤, ← → 한 단계씩 이동</p>
   </section>
 
-  <section class="code" aria-label="코드">
+  <section id="result" aria-live="polite" hidden></section>
+
+  <section class="code single" aria-label="코드">
     <h2 id="name"></h2>
     <p id="summary"></p>
     <pre id="code"></pre>
     <dl id="complexity"></dl>
   </section>
 
-  <section class="chat" aria-label="AI 도우미">
+  <section class="chat single" aria-label="AI 도우미">
     <h2>AI 도우미에게 묻기</h2>
     <p>지금 화면에 보이는 단계를 함께 보고 설명합니다. AI의 답은 틀릴 수 있습니다.</p>
     <div id="log" aria-live="polite"></div>
     <div id="suggest">
       <button type="button">지금 단계를 쉽게 설명해 줘</button>
       <button type="button">시간 복잡도가 왜 이렇게 돼?</button>
-      <button type="button">이해했는지 확인할 퀴즈를 내 줘</button>
     </div>
     <form id="ask">
       <input id="question" maxlength="500" placeholder="궁금한 점을 적어 주세요" aria-label="질문" autocomplete="off" required>
       <button type="submit" class="main">보내기</button>
     </form>
+  </section>
+
+  <section class="quiz single" aria-label="AI 퀴즈">
+    <h2>AI 퀴즈</h2>
+    <p id="quiz-status">지금 보는 알고리즘으로 문제를 냅니다.</p>
+    <div id="quiz" aria-live="polite"></div>
+    <button type="button" id="quiz-next" class="main">문제 받기</button>
   </section>
 </main>
 <script src="/static/app.js"></script>
