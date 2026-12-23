@@ -1,0 +1,73 @@
+:root { --ink: #1c1a17; --sun: #ffd23f; --red: #c92a1e; --blue: #1f4fd8; --line: #d9d6cf; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; word-break: keep-all; background: #fff; color: var(--ink); font: 16px/1.6 Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.2; }
+h2 { font-size: 22px; }
+header { padding: 24px max(4vw, 16px) 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+button, input { font: inherit; color: inherit; }
+button { min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; font-weight: 600; cursor: pointer; }
+button:hover:not(:disabled) { background: #f3f0e8; }
+button:disabled { opacity: .4; cursor: default; }
+button.main, button[aria-pressed=true] { background: var(--ink); color: #fff; }
+button.main:hover:not(:disabled) { background: #45413a; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+input:not([type=range]) { width: 100%; min-height: 44px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; }
+input[type=range] { accent-color: var(--ink); min-height: 32px; }
+
+main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+section { padding: 24px max(4vw, 16px); }
+.stage { background: var(--sun); display: flex; flex-direction: column; gap: 14px; }
+.code { padding-left: 28px; }
+.chat { grid-column: 1 / -1; border-top: 2px solid var(--ink); display: grid; gap: 12px; }
+
+form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+form label { font-size: 14px; font-weight: 600; }
+.grow { flex: 1 1 240px; }
+#target-field { width: 90px; }
+#form-error { color: #8d1208; font-weight: 600; }
+#form-error:empty { display: none; }
+
+#bars { display: flex; align-items: flex-end; gap: clamp(2px, .8vw, 10px); height: 330px; }
+.bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; font-weight: 700; font-size: 15px; }
+.bar i { display: block; background: var(--ink); border-radius: 5px 5px 0 0; transition: height .15s; }
+.bar small { height: 22px; font-size: 13px; white-space: nowrap; }
+.bar.out { opacity: .3; }
+.bar.done i { background: var(--blue); }
+.bar.compare i { background: #fff; box-shadow: inset 0 0 0 3px var(--ink); }
+.bar.swap i { background: var(--red); }
+.bar.pivot i { background: repeating-linear-gradient(45deg, var(--ink) 0 6px, #fff 6px 10px); }
+.bar.found i { background: var(--blue); }
+#message { min-height: 58px; font-size: 18px; font-weight: 600; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls label { display: flex; align-items: center; gap: 8px; }
+#play { min-width: 96px; }
+.progress { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+
+pre { overflow-x: auto; margin: 14px 0; padding: 10px 0; background: #f6f4ee; border-radius: 8px; font: 14px/1.7 Consolas, "D2Coding", monospace; }
+pre span { display: block; width: max-content; min-width: 100%; padding: 0 14px; }
+pre .now { background: var(--sun); font-weight: 700; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 20px; }
+dd { font-weight: 700; }
+
+#log { display: grid; gap: 10px; max-height: 420px; overflow-y: auto; }
+#log:empty { display: none; }
+#log p { max-width: 70ch; padding: 10px 14px; border-radius: 10px; background: #f6f4ee; white-space: pre-wrap; overflow-wrap: anywhere; }
+#log .user { justify-self: end; background: var(--ink); color: #fff; }
+#log .error { background: #fde4e1; color: #8d1208; }
+#suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+#suggest button { font-weight: 400; border-width: 1px; }
+#ask { flex-wrap: nowrap; }
+#ask button { flex: none; }
+
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  .code { padding-left: max(4vw, 16px); }
+  #bars { height: 240px; }
+  .bar { font-size: 13px; }
+}
+@media (max-width: 520px) { .bar small { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }

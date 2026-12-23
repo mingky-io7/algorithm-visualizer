@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>알고리즘 한 걸음씩</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>알고리즘 한 걸음씩</h1>
+  <nav id="tabs" aria-label="알고리즘 선택"></nav>
+</header>
+
+<main>
+  <section class="stage" aria-label="시각화">
+    <form id="inputs">
+      <label class="grow">숫자 2~16개 (1~99)
+        <input id="numbers" value="38, 12, 71, 5, 54, 90, 23, 66" autocomplete="off">
+      </label>
+      <label id="target-field" hidden>찾을 값
+        <input id="target" type="number" min="1" max="99" value="54">
+      </label>
+      <button type="submit">적용</button>
+      <button type="button" id="random">무작위</button>
+    </form>
+    <p id="form-error" role="alert"></p>
+
+    <div id="bars" role="img"></div>
+    <p id="message" aria-live="polite"></p>
+
+    <div class="controls">
+      <button type="button" id="first">처음</button>
+      <button type="button" id="prev">이전</button>
+      <button type="button" id="play" class="main">재생</button>
+      <button type="button" id="next">다음</button>
+      <label>속도 <input id="speed" type="range" min="1" max="10" value="5"></label>
+    </div>
+    <label class="progress"><span id="count"></span>
+      <input id="seek" type="range" min="0" value="0" aria-label="단계 이동">
+    </label>
+  </section>
+
+  <section class="code" aria-label="코드">
+    <h2 id="name"></h2>
+    <p id="summary"></p>
+    <pre id="code"></pre>
+    <dl id="complexity"></dl>
+  </section>
+
+  <section class="chat" aria-label="AI 도우미">
+    <h2>AI 도우미에게 묻기</h2>
+    <p>지금 화면에 보이는 단계를 함께 보고 설명합니다. AI의 답은 틀릴 수 있습니다.</p>
+    <div id="log" aria-live="polite"></div>
+    <div id="suggest">
+      <button type="button">지금 단계를 쉽게 설명해 줘</button>
+      <button type="button">시간 복잡도가 왜 이렇게 돼?</button>
+      <button type="button">이해했는지 확인할 퀴즈를 내 줘</button>
+    </div>
+    <form id="ask">
+      <input id="question" maxlength="500" placeholder="궁금한 점을 적어 주세요" aria-label="질문" autocomplete="off" required>
+      <button type="submit" class="main">보내기</button>
+    </form>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

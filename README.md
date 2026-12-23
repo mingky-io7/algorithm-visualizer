@@ -1,0 +1,70 @@
+# 알고리즘 한 걸음씩
+
+정렬과 탐색 알고리즘이 움직이는 과정을 한 단계씩 보여 주고, 막히는 부분은 AI에게 물어볼 수 있는 학습용 웹사이트입니다.
+
+![퀵 정렬 화면](docs/screenshot.png)
+
+## 기능
+
+- **알고리즘 7가지**: 버블, 선택, 삽입, 병합, 퀵 정렬과 선형, 이진 탐색
+- **단계별 재생**: 재생, 이전, 다음, 속도 조절, 원하는 단계로 이동
+- **코드 연결**: 지금 실행 중인 파이썬 코드 줄을 강조하고, 단계마다 한국어 설명을 표시
+- **직접 입력**: 원하는 숫자나 무작위 숫자로 실행
+- **AI 도우미**: 지금 보고 있는 배열과 단계를 Gemini에게 함께 보내, 화면에 맞는 설명을 받음
+
+## 실행 방법
+
+Python 3.12에서 확인했습니다. Windows PowerShell 기준입니다.
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python app.py
+```
+
+브라우저에서 http://127.0.0.1:8000 을 엽니다. 끝낼 때는 터미널에서 Ctrl+C를 누릅니다.
+
+### AI 도우미 설정 (선택)
+
+설정하지 않아도 시각화는 모두 쓸 수 있습니다. AI 도우미는 Gemini API의 무료 등급으로 동작합니다.
+
+1. [Google AI Studio](https://aistudio.google.com/api-keys)에서 API 키를 만듭니다.
+2. `.env.example`을 복사해 `.env` 파일을 만들고 키를 적습니다.
+
+   ```powershell
+   Copy-Item .env.example .env
+   notepad .env
+   ```
+
+   ```
+   GEMINI_API_KEY=발급받은 키
+   ```
+
+3. 서버를 다시 켭니다.
+
+`.env`는 `.gitignore`에 있어서 GitHub에 올라가지 않습니다. 무료 등급은 사용량 제한이 있고, 입력한 내용이 Google 제품 개선에 쓰일 수 있으니 개인정보는 적지 마세요.
+
+## 테스트
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+AI 테스트는 가짜 응답을 쓰므로 키가 필요 없고 사용료도 나오지 않습니다. 주로 확인하는 것은 다음과 같습니다.
+
+- 모든 알고리즘의 결과가 올바른지
+- 화면에 보여 주는 코드를 실제로 실행해도 같은 결과가 나오는지
+- "확정"으로 표시한 자리가 정말 최종 위치인지
+- 잘못된 입력과 AI 오류를 제대로 처리하는지
+
+## 구조
+
+| 파일 | 역할 |
+|---|---|
+| `algorithms.py` | 알고리즘을 실행하며 단계를 기록 |
+| `tutor.py` | Gemini API 호출과 오류 처리 |
+| `app.py` | FastAPI 서버 |
+| `static/` | 화면(HTML, CSS, JavaScript) |
+| `tests/` | pytest 테스트 |
+
+브라우저가 숫자를 보내면 서버가 알고리즘을 끝까지 실행해 모든 단계를 돌려주고, 브라우저는 그 단계를 순서대로 그립니다.
