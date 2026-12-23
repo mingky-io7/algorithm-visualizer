@@ -8,6 +8,7 @@
 - line: CODE에서 강조할 줄 번호(1부터)
 - counts: 지금까지의 비교 횟수(compare)와 배열에 값을 쓴 횟수(write)
 - message: 단계 설명
+- ask: 도전 모드에서 낼 질문. 비교하는 단계에만 있다
 """
 import re
 
@@ -25,7 +26,7 @@ def fix_josa(message):
     return re.sub(r"(\d)(\]?)(을|은|이|와|과)\((를|는|가|과|와)\)", choose, message)
 
 
-def step(array, counts, line, message, marks=None, done=(), active=None):
+def step(array, counts, line, message, marks=None, done=(), active=None, ask=None):
     return {
         "array": list(array),
         "marks": dict(marks or {}),
@@ -34,12 +35,18 @@ def step(array, counts, line, message, marks=None, done=(), active=None):
         "line": line,
         "counts": dict(counts),
         "message": fix_josa(message),
+        "ask": ask,
     }
 
 
 def new_counts():
     """비교는 값끼리(탐색은 찾는 값과) 견준 횟수다. 자리 바꾸기 한 번은 쓰기 2번으로 센다."""
     return {"compare": 0, "write": 0}
+
+
+def question(prompt, choices, answer, why):
+    """다음에 할 행동을 묻는 질문. answer는 알고리즘이 실제로 할 행동의 위치다."""
+    return {"prompt": fix_josa(prompt), "choices": choices, "answer": int(answer), "why": fix_josa(why)}
 
 
 # ---------- 정렬 ----------
@@ -66,7 +73,9 @@ def bubble_sort(numbers):
         for i in range(end):
             c["compare"] += 1
             yield step(a, c, 5, f"{a[i]}와(과) {a[i + 1]}을(를) 비교합니다.",
-                       {i: "compare", i + 1: "compare"}, done)
+                       {i: "compare", i + 1: "compare"}, done,
+                       ask=question("두 블록의 자리를 바꿀까요?", ["바꾼다", "그대로 둔다"], a[i] <= a[i + 1],
+                                    f"왼쪽 {a[i]}이(가) 오른쪽 {a[i + 1]}보다 클 때만 바꿉니다."))
             if a[i] > a[i + 1]:
                 a[i], a[i + 1] = a[i + 1], a[i]
                 swapped = True
@@ -100,7 +109,10 @@ def selection_sort(numbers):
         for i in range(start + 1, n):
             c["compare"] += 1
             yield step(a, c, 5, f"{a[i]}이(가) 현재 최솟값 {a[smallest]}보다 작은지 비교합니다.",
-                       {smallest: "pivot", i: "compare"}, done)
+                       {smallest: "pivot", i: "compare"}, done,
+                       ask=question(f"{a[i]}이(가) 새로운 최솟값일까요?", ["새 최솟값이다", "아니다"],
+                                    a[i] >= a[smallest],
+                                    f"지금까지의 최솟값 {a[smallest]}보다 작을 때만 바뀝니다."))
             if a[i] < a[smallest]:
                 smallest = i
                 yield step(a, c, 6, f"새로운 최솟값은 {a[i]}입니다.", {i: "pivot"}, done)
@@ -131,7 +143,10 @@ def insertion_sort(numbers):
         while j > 0:
             c["compare"] += 1
             yield step(a, c, 4, f"{a[j - 1]}이(가) {a[j]}보다 큰지 비교합니다.",
-                       {j - 1: "compare", j: "pivot"}, active=(0, i))
+                       {j - 1: "compare", j: "pivot"}, active=(0, i),
+                       ask=question(f"{a[j - 1]}을(를) 오른쪽으로 밀까요?", ["한 칸 민다", "여기서 멈춘다"],
+                                    a[j - 1] <= a[j],
+                                    f"왼쪽 {a[j - 1]}이(가) 끼워 넣을 {a[j]}보다 클 때만 밉니다."))
             if a[j - 1] <= a[j]:
                 break
             a[j - 1], a[j] = a[j], a[j - 1]
@@ -177,6 +192,12 @@ def merge_sort(numbers):
         for k in range(lo, hi + 1):
             if left and right:
                 c["compare"] += 1
+                yield step(a, c, 11, f"남은 왼쪽 묶음은 {left}, 오른쪽 묶음은 {right}입니다. 맨 앞 값끼리 비교합니다.",
+                           active=(lo, hi),
+                           ask=question(f"{k}번 자리에 어느 값을 먼저 적을까요?",
+                                        [f"왼쪽 묶음의 {left[0]}", f"오른쪽 묶음의 {right[0]}"],
+                                        left[0] > right[0],
+                                        "두 묶음의 맨 앞 값 중 작은 값을 먼저 적습니다. 같으면 왼쪽이 먼저입니다."))
             if not right or (left and left[0] <= right[0]):
                 a[k] = left.pop(0)
                 line, side = 12, "왼쪽"
@@ -227,7 +248,9 @@ def quick_sort(numbers):
         for i in range(lo, hi):
             c["compare"] += 1
             yield step(a, c, 9, f"{a[i]}이(가) 기준 {pivot}보다 작은지 비교합니다.",
-                       {hi: "pivot", i: "compare"}, done, (lo, hi))
+                       {hi: "pivot", i: "compare"}, done, (lo, hi),
+                       ask=question(f"{a[i]}을(를) 왼쪽으로 보낼까요?", ["왼쪽으로 보낸다", "그대로 둔다"],
+                                    a[i] >= pivot, f"기준 {pivot}보다 작은 값만 왼쪽으로 보냅니다."))
             if a[i] < pivot:
                 a[i], a[p] = a[p], a[i]
                 c["write"] += 2
@@ -261,7 +284,9 @@ def linear_search(numbers, target):
     for i, value in enumerate(a):
         c["compare"] += 1
         yield step(a, c, 3, f"{i}번 값 {value}이(가) {target}인지 확인합니다.",
-                   {i: "compare"}, active=(i, len(a) - 1))
+                   {i: "compare"}, active=(i, len(a) - 1),
+                   ask=question("다음에는 무엇을 할까요?", ["찾았다", "다음 칸으로 간다"], value != target,
+                                f"지금 값은 {value}, 찾는 값은 {target}입니다."))
         if value == target:
             yield step(a, c, 4, f"{target}을(를) {i}번 자리에서 찾았습니다.", {i: "found"})
             return
@@ -291,7 +316,10 @@ def binary_search(numbers, target):
         mid = (left + right) // 2
         c["compare"] += 1
         yield step(a, c, 5, f"가운데 {mid}번 값 {a[mid]}을(를) {target}과(와) 비교합니다.",
-                   {mid: "compare"}, active=(left, right))
+                   {mid: "compare"}, active=(left, right),
+                   ask=question("다음에는 어디를 볼까요?", ["왼쪽 절반", "오른쪽 절반", "찾았다"],
+                                2 if a[mid] == target else a[mid] < target,
+                                f"가운데 값은 {a[mid]}, 찾는 값은 {target}입니다. 작은 값은 왼쪽, 큰 값은 오른쪽에 있습니다."))
         if a[mid] == target:
             yield step(a, c, 6, f"{target}을(를) {mid}번 자리에서 찾았습니다.", {mid: "found"})
             return

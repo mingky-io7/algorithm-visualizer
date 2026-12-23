@@ -133,3 +133,43 @@ def test_counts_never_decrease(key):
     for before, after in zip(steps, steps[1:]):
         assert after["counts"]["compare"] >= before["counts"]["compare"]
         assert after["counts"]["write"] >= before["counts"]["write"]
+
+
+# 질문에 답한 뒤 실제로 실행되는 코드 줄과 그에 맞는 정답 위치. 나머지 줄이면 other
+NEXT_LINE = {
+    "bubble": ({6: 0}, 1),
+    "selection": ({6: 0}, 1),
+    "insertion": ({5: 0}, 1),
+    "merge": ({12: 0, 14: 1}, None),
+    "quick": ({10: 0}, 1),
+    "linear": ({4: 0}, 1),
+    "binary": ({10: 0, 8: 1, 6: 2}, None),
+}
+
+
+@pytest.mark.parametrize("key", ALGORITHMS)
+def test_challenge_answers_match_what_happens_next(key):
+    rng = random.Random(1)
+    lines, other = NEXT_LINE[key]
+    seen = set()
+    for _ in range(60):
+        numbers = rng.choices(range(1, 12), k=rng.randint(2, 16))  # 같은 값이 자주 나온다
+        steps = run(key, numbers, rng.randint(1, 12))
+        assert steps[-1]["ask"] is None
+        for now, after in zip(steps, steps[1:]):
+            if now["ask"]:
+                assert now["ask"]["answer"] == lines.get(after["line"], other)
+                assert len(set(now["ask"]["choices"])) == len(now["ask"]["choices"])
+                assert "(" not in now["ask"]["prompt"] + now["ask"]["why"]
+                seen.add(now["ask"]["answer"])
+    assert seen == set(range(len(choices_of(key))))
+
+
+def choices_of(key):
+    return next(s["ask"]["choices"] for s in run(key, [3, 1, 2], 2) if s["ask"])
+
+
+@pytest.mark.parametrize("key", ALGORITHMS)
+def test_every_comparison_has_a_question(key):
+    steps = run(key, CASES[-1], 5)
+    assert sum(1 for s in steps if s["ask"]) == steps[-1]["counts"]["compare"]
