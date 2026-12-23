@@ -11,11 +11,12 @@ const panels = [...document.querySelectorAll(".panel")].map((root) => ({
 
 let algorithms = [];
 let current = null; // 선택한 알고리즘
-let comparing = false;
+let mode = "watch"; // watch(구경), challenge(도전), compare(비교)
 let input = null; // 지금 단계들을 만든 입력값 { algorithm, numbers, target }
 let total = 0; // 두 화면 중 더 긴 쪽의 단계 수. 불러오는 중이면 0
 let index = 0;
 let timer = null;
+let fromStart = false; // 건너뛰지 않고 처음부터 재생했는지
 let history = [];
 let runId = 0;
 
@@ -61,11 +62,13 @@ function readInput() {
 
 async function load() {
   stop();
+  fromStart = false;
+  clearChallenge();
   const id = ++runId;
   $("form-error").textContent = "";
   try {
     const next = readInput();
-    const keys = comparing ? [current.key, rival().key] : [current.key];
+    const keys = mode === "compare" ? [current.key, rival().key] : [current.key];
     const results = await Promise.all(keys.map(async (algorithm) =>
       (await (await post("/api/run", { ...next, algorithm })).json()).steps));
     if (id !== runId) return; // 그사이 다른 알고리즘을 골랐다면 버린다
@@ -74,6 +77,7 @@ async function load() {
     total = Math.max(...results.map((s) => s.length));
     $("seek").max = total - 1;
     show(0);
+    if (mode === "challenge") startChallenge();
   } catch (e) {
     if (id === runId) $("form-error").textContent = e.message;
   }
@@ -105,39 +109,78 @@ function select(key) {
   load();
 }
 
-function setComparing(on) {
-  comparing = on;
+function setMode(next) {
+  mode = next;
   total = 0;
-  $("compare").setAttribute("aria-pressed", on);
-  $("compare").textContent = on ? "비교 끝내기" : "비교하기";
-  $("main").classList.toggle("comparing", on);
-  panels[1].root.hidden = !on;
-  panels[0].root.querySelector(".panel-name").hidden = !on;
-  for (const s of document.querySelectorAll(".single")) s.hidden = on;
+  $("main").dataset.mode = mode;
+  for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
   $("result").hidden = true;
   load();
 }
 
 // ---------- 그리기와 재생 ----------
 
-function draw(panel, s) {
+const pace = () => 1650 - $("speed").value * 150; // 한 단계에 머무는 시간(ms)
+
+function makeBar() {
+  const bar = el("div");
+  const block = el("div", "block");
+  block.append(el("span"));
+  bar.append(block, el("small"));
+  return bar;
+}
+
+/** 두 블록이 서로를 뛰어넘어 자리를 바꾼다. 화면 순서는 바로 바뀌고, 움직임만 나중에 따라온다. */
+function swapBars(box, i, j, duration) {
+  const [a, b] = [box.children[i], box.children[j]];
+  const gap = b.offsetLeft - a.offsetLeft;
+  const mark = document.createComment("");
+  a.replaceWith(mark);
+  b.replaceWith(a);
+  mark.replaceWith(b);
+  if (!duration) return;
+  const hop = (node, from, height) => node.firstChild.animate([
+    { transform: `translate(${from}px, 0)` },
+    { transform: `translate(${from / 2}px, ${height}px)` },
+    { transform: "translate(0, 0)" },
+  ], { duration, easing: "ease-in-out" });
+  hop(a, -gap, -70);
+  hop(b, gap, -25);
+}
+
+function draw(panel, s, duration) {
   const box = panel.bars;
+  // 빠르게 넘기면 남은 움직임을 끝내고 제자리에서 다시 시작한다
+  for (const bar of box.children) for (const move of bar.getAnimations({ subtree: true })) move.cancel();
   if (box.children.length !== s.array.length) {
-    box.replaceChildren(...s.array.map(() => {
-      const bar = el("div");
-      bar.append(el("span"), el("i"), el("small"));
-      return bar;
-    }));
+    box.replaceChildren(...s.array.map(makeBar));
+    panel.shown = null;
+    box.classList.toggle("many", s.array.length > 10);
   }
+  const changed = panel.shown ? s.array.flatMap((v, k) => (v === panel.shown[k] ? [] : [k])) : [];
+  const [i, j] = changed;
+  if (changed.length === 2 && s.array[i] === panel.shown[j] && s.array[j] === panel.shown[i]) {
+    swapBars(box, i, j, duration);
+  } else if (duration) {
+    for (const k of changed) {
+      box.children[k].firstChild.animate([
+        { transform: "translateY(-120px)", opacity: 0 },
+        { transform: "translateY(0)", opacity: 1 },
+      ], { duration: duration * 0.7, easing: "ease-in" });
+    }
+  }
+  panel.shown = s.array;
+
   s.array.forEach((value, k) => {
     const bar = box.children[k];
     const role = s.marks[k];
     const done = s.done.includes(k);
     const out = s.active && (k < s.active[0] || k > s.active[1]) && !done;
-    bar.className = `bar ${role || (done ? "done" : "")} ${out ? "out" : ""}`;
-    bar.children[0].textContent = value;
-    bar.children[1].style.height = `calc((100% - 50px) * ${value / 99})`;
-    bar.children[2].textContent = ROLE[role] || (done ? "확정" : k);
+    bar.className = `bar ${role || (done ? "done" : "")} ${out ? "out" : ""} ${value < 16 ? "low" : ""}`;
+    const block = bar.firstChild;
+    block.style.height = `calc((100% - 74px) * ${value / 99} + 6px)`;
+    block.firstChild.textContent = value;
+    bar.lastChild.textContent = ROLE[role] || (done ? "확정" : k);
   });
   box.setAttribute("aria-label", `배열: ${s.array.join(", ")}`);
   panel.message.textContent = s.message;
@@ -147,22 +190,33 @@ function draw(panel, s) {
 
 function show(i) {
   if (!total) return;
+  const before = index;
   index = Math.max(0, Math.min(i, total - 1));
+  // 한 단계씩 움직일 때만 블록이 뛴다
+  const oneStep = Math.abs(index - before) === 1 && !game.calm.matches;
+  const duration = oneStep ? Math.min(450, (mode === "challenge" ? CHALLENGE_PACE : pace()) * 0.8) : 0;
   for (const p of panels) {
     // 먼저 끝난 쪽은 마지막 단계에서 기다린다
-    if (p.steps.length) draw(p, p.steps[Math.min(index, p.steps.length - 1)]);
+    if (p.steps.length) draw(p, p.steps[Math.min(index, p.steps.length - 1)], duration);
   }
   $("count").textContent = `${index + 1} / ${total}단계`;
   $("seek").value = index;
-  const { line } = panels[0].steps[Math.min(index, panels[0].steps.length - 1)];
-  [...$("code").children].forEach((node, k) => node.classList.toggle("now", k === line - 1));
+  const now = panels[0].steps[Math.min(index, panels[0].steps.length - 1)];
+  // 도전 중에는 코드 강조가 답을 알려 주므로 끈다
+  [...$("code").children].forEach((node, k) => node.classList.toggle("now", mode !== "challenge" && k === now.line - 1));
   $("first").disabled = $("prev").disabled = index === 0;
   $("next").disabled = index === total - 1;
+  if (index === before + 1) {
+    const roles = Object.values(now.marks);
+    if (index === total - 1) game.sound("finish");
+    else if (roles.includes("swap")) game.sound("move");
+    else if (roles.includes("compare")) game.sound("compare");
+  }
   showResult();
 }
 
 function showResult() {
-  const finished = comparing && index === total - 1;
+  const finished = mode === "compare" && index === total - 1;
   $("result").hidden = !finished;
   if (!finished) return;
   const names = [current.name, rival().name];
@@ -203,22 +257,131 @@ function stop() {
 function tick() {
   timer = setTimeout(() => {
     show(index + 1);
-    if (index === total - 1) stop();
-    else tick();
-  }, 1650 - $("speed").value * 150);
+    if (index < total - 1) return tick();
+    stop();
+    if (fromStart && mode === "watch") game.watched(current.key);
+  }, pace());
 }
 
 function toggle() {
   if (timer) return stop();
   if (!total) return;
   if (index === total - 1) show(0);
+  if (index === 0) fromStart = true;
   $("play").textContent = "멈춤";
   tick();
 }
 
 function move(i) {
   stop();
+  fromStart = false;
   show(i);
+}
+
+// ---------- 도전 ----------
+
+const CHALLENGE_PACE = 550;
+let run = null; // 진행 중인 도전 { hearts, points, combo, waiting }
+
+function clearChallenge() {
+  run = null;
+  $("prompt").textContent = "";
+  $("choices").replaceChildren();
+}
+
+function startChallenge() {
+  run = { hearts: 3, points: 0, combo: 0, waiting: null };
+  $("prompt").textContent = "알고리즘이 다음에 할 행동을 맞혀 보세요.";
+  showStatus();
+  advance();
+}
+
+function showStatus() {
+  $("hearts").textContent = "♥".repeat(run.hearts) + "♡".repeat(3 - run.hearts);
+  $("hearts").setAttribute("aria-label", `남은 하트 ${run.hearts}개`);
+  $("points").textContent = `${run.points}점`;
+  $("combo").textContent = run.combo >= 2 ? `${run.combo}연속!` : "";
+  const left = panels[0].steps.slice(index).filter((s) => s.ask).length;
+  $("left").textContent = left ? `남은 질문 ${left}개` : "";
+}
+
+function choiceButtons(labels, onPick) {
+  $("choices").replaceChildren(...labels.map((label, k) => {
+    const b = el("button", "", label);
+    b.type = "button";
+    b.addEventListener("click", () => onPick(k));
+    return b;
+  }));
+}
+
+/** 질문이 있는 단계가 나올 때까지 한 단계씩 진행한다. */
+function advance() {
+  const { ask } = panels[0].steps[index];
+  if (ask) {
+    run.waiting = ask;
+    $("prompt").textContent = ask.prompt;
+    choiceButtons(ask.choices, answerChallenge);
+    return;
+  }
+  if (index === total - 1) return finishChallenge();
+  timer = setTimeout(() => { show(index + 1); advance(); }, CHALLENGE_PACE);
+}
+
+function goOn() {
+  $("choices").replaceChildren();
+  $("prompt").textContent = "";
+  show(index + 1);
+  showStatus();
+  advance();
+}
+
+function answerChallenge(k) {
+  const ask = run?.waiting;
+  if (!ask || k >= ask.choices.length) return;
+  run.waiting = null;
+  const right = k === ask.answer;
+  [...$("choices").children].forEach((b, n) => {
+    b.disabled = true;
+    if (n === ask.answer) b.classList.add("right");
+    else if (n === k) b.classList.add("wrong");
+  });
+  if (right) {
+    run.combo++;
+    run.points += 10 + Math.min(run.combo - 1, 10);
+    game.sound("right");
+    game.combo(run.combo);
+    showStatus();
+    timer = setTimeout(goOn, CHALLENGE_PACE);
+    return;
+  }
+  run.combo = 0;
+  run.hearts--;
+  game.sound("wrong");
+  showStatus();
+  $("prompt").textContent = `정답은 "${ask.choices[ask.answer]}"입니다. ${ask.why}`;
+  if (run.hearts) {
+    const next = el("button", "main", "계속");
+    next.type = "button";
+    next.addEventListener("click", goOn);
+    $("choices").append(next);
+    next.focus();
+  } else {
+    $("prompt").textContent += " 하트를 모두 잃었습니다.";
+    endButtons();
+  }
+}
+
+function endButtons() {
+  choiceButtons(["다시 도전", "구경하기로 보기"], (k) => (k ? setMode("watch") : load()));
+  $("choices").firstChild.classList.add("main");
+}
+
+function finishChallenge() {
+  showStatus();
+  $("prompt").textContent = `성공! ${"★".repeat(run.hearts)}${"☆".repeat(3 - run.hearts)} ${run.points}점을 얻었습니다.`;
+  endButtons();
+  game.confetti();
+  game.cleared(current.key, run.points, run.hearts);
 }
 
 // ---------- AI 도우미 ----------
@@ -309,6 +472,8 @@ function showQuiz(quiz) {
       const right = k === quiz.answer;
       score.solved++;
       if (right) score.right++;
+      game.sound(right ? "right" : "wrong");
+      game.quiz(right);
       buttons.forEach((other, n) => {
         other.disabled = true;
         if (n === quiz.answer) { other.classList.add("right"); other.textContent += " (정답)"; }
@@ -327,11 +492,15 @@ function showQuiz(quiz) {
 
 // ---------- 시작 ----------
 
-$("compare").addEventListener("click", () => setComparing(!comparing));
+for (const b of $("modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
 $("rival").addEventListener("change", () => { total = 0; load(); });
 $("quiz-next").addEventListener("click", nextQuiz);
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, select")) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, select, dialog")) return;
+  if (mode === "challenge") {
+    if (/^[1-3]$/.test(e.key)) answerChallenge(Number(e.key) - 1);
+    return;
+  }
   if (e.key === "ArrowLeft") move(index - 1);
   else if (e.key === "ArrowRight") move(index + 1);
   else if (e.key === " " && !e.target.closest("button")) toggle();
@@ -373,5 +542,6 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
     b.addEventListener("click", () => select(a.key));
     return b;
   }));
+  $("modes").firstElementChild.setAttribute("aria-pressed", true);
   select("bubble");
 })();

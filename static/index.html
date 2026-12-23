@@ -5,18 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>알고리즘 한 걸음씩</title>
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header>
   <div class="top">
     <h1>알고리즘 한 걸음씩</h1>
-    <button type="button" id="compare" aria-pressed="false">비교하기</button>
+    <div class="hud">
+      <b id="level"></b>
+      <div class="xp"><div class="xp-track"><i id="xp-bar"></i></div><span id="xp-text"></span></div>
+      <button type="button" id="badges"></button>
+      <button type="button" id="sound"></button>
+    </div>
+  </div>
+  <div id="modes" role="group" aria-label="모드 선택">
+    <button type="button" data-mode="watch">구경하기</button>
+    <button type="button" data-mode="challenge">도전하기</button>
+    <button type="button" data-mode="compare">비교하기</button>
   </div>
   <nav id="tabs" aria-label="알고리즘 선택"></nav>
 </header>
 
-<main id="main">
+<main id="main" data-mode="watch">
   <section class="stage" aria-label="시각화">
     <form id="inputs">
       <label class="grow">숫자 2~16개 (1~99)
@@ -32,12 +44,12 @@
 
     <div id="panels">
       <article class="panel">
-        <h2 class="panel-name" hidden></h2>
+        <h2 class="panel-name"></h2>
         <div class="bars" role="img"></div>
         <p class="counts"></p>
         <p class="message" aria-live="polite"></p>
       </article>
-      <article class="panel" hidden>
+      <article class="panel second">
         <label class="rival">비교할 상대 <select id="rival"></select></label>
         <div class="bars" role="img"></div>
         <p class="counts"></p>
@@ -52,6 +64,17 @@
       <li class="done sort-only"><i></i>확정</li>
       <li class="found search-only"><i></i>찾음</li>
     </ul>
+
+    <div id="challenge">
+      <div class="status">
+        <span id="hearts" role="img"></span>
+        <span id="points"></span>
+        <span id="combo"></span>
+        <span id="left"></span>
+      </div>
+      <p id="prompt" aria-live="polite"></p>
+      <div id="choices"></div>
+    </div>
 
     <div class="controls">
       <button type="button" id="first">처음</button>
@@ -96,6 +119,17 @@
     <button type="button" id="quiz-next" class="main">문제 받기</button>
   </section>
 </main>
+<div id="toasts" role="status"></div>
+<dialog id="badge-box" aria-labelledby="badge-title">
+  <h2 id="badge-title">배지</h2>
+  <ul id="badge-list"></ul>
+  <p>기록은 이 브라우저에만 저장됩니다.</p>
+  <div class="row">
+    <button type="button" id="badge-close" class="main">닫기</button>
+    <button type="button" id="reset">기록 지우기</button>
+  </div>
+</dialog>
+<script src="/static/game.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
