@@ -4,8 +4,11 @@
 static/, standalone/, 파이썬 코드를 고치면 다시 실행해야 한다.
 """
 import json
+import os
 import re
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 import agent
 import tutor
@@ -13,6 +16,7 @@ from algorithms import ALGORITHMS
 
 BASE = Path(__file__).parent
 OUTPUT = BASE / "algorithm-visualizer.html"
+KEY_FILE = BASE / "my-key.js"  # .gitignore에 있어 GitHub에 올라가지 않는다
 
 
 def data():
@@ -23,6 +27,7 @@ def data():
         "schemas": {"quiz": tutor.Quiz.model_json_schema(), "plan": agent.Plan.model_json_schema()},
         "tools": [{"name": name, "description": text.replace("서버가", "프로그램이"), "parametersJsonSchema": model.model_json_schema()}
                   for name, (model, text) in agent.TOOLS.items()],
+        "toolsFor": agent.TOOLS_FOR,
         "limits": {"turns": agent.MAX_TURNS, "tools": agent.MAX_TOOL_CALLS},
         "topics": tutor.QUIZ_TOPICS,
     }
@@ -54,3 +59,7 @@ def build():
 if __name__ == "__main__":
     OUTPUT.write_text(build(), encoding="utf-8", newline="\n")
     print(f"만들었습니다: {OUTPUT}")
+    load_dotenv(BASE / ".env")
+    if key := os.environ.get("GEMINI_API_KEY"):
+        KEY_FILE.write_text(f"window.MY_GEMINI_KEY = {json.dumps(key)};\n", encoding="utf-8")
+        print(f"내 컴퓨터에서만 쓸 키 파일도 만들었습니다: {KEY_FILE} (다른 사람에게 보내지 마세요)")

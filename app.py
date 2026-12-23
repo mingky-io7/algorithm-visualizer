@@ -113,12 +113,15 @@ def chat(req: ChatRequest):
     if req.step >= len(steps):
         raise HTTPException(422, "없는 단계입니다")
     current = steps[req.step]
+    before = steps[req.step - 1] if req.step else None
+    after = steps[req.step + 1] if req.step + 1 < len(steps) else None
     messages = tutor.build_messages(
         req.question,
         [m.model_dump() for m in req.history],
         {"algorithm": req.algorithm, "numbers": req.numbers, "target": req.target,
          "step": req.step + 1, "total": len(steps),
-         "array": current["array"], "message": current["message"]},
+         "array": current["array"], "message": current["message"],
+         "before": before and (before["array"], before["message"]), "after": after and after["message"]},
     )
 
     return ndjson({"text": text} for text in tutor.stream_answer(messages))
@@ -143,8 +146,8 @@ def agent_plan(req: PlanRequest):
     if not plan.possible:
         return {"possible": False, "reason": plan.reason}
     return {"possible": True, "plan_id": plans.add(req.goal, plan), "condition": plan.condition,
-            "steps": plan.steps, "algorithm": plan.algorithm, "rival": plan.rival,
-            "tools": {name: text for name, (_, text) in agent.TOOLS.items()},
+            "steps": plan.steps, "experiment": plan.experiment,
+            "tools": {name: agent.TOOLS[name][1] for name in agent.TOOLS_FOR[plan.experiment]},
             "max_turns": agent.MAX_TURNS}
 
 

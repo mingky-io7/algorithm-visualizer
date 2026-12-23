@@ -2,3 +2,6 @@
 __pycache__/
 .pytest_cache/
 .env
+
+# build_html.py가 만드는 내 API 키 파일
+my-key.js

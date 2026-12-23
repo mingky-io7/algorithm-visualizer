@@ -130,6 +130,20 @@ form label { font-size: 14px; font-weight: 600; }
 #choices .right { background: var(--blue); color: #fff; }
 #choices .wrong { background: var(--error-bg); color: var(--error); text-decoration: line-through; }
 
+main:not([data-mode=compare]) #versus { display: none; }
+#versus { display: grid; gap: 18px; }
+#difference { font-size: 18px; max-width: 46em; }
+#sides, #facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+#sides article { display: grid; gap: 8px; height: 100%; align-content: start; padding: 18px; border: 2px solid var(--edge); border-radius: 16px; background: var(--key); box-shadow: 0 6px 0 var(--edge); }
+#sides h4 { margin: 6px 0 0; font: 17px var(--toy); }
+#sides ul { padding: 0; list-style: none; }
+#sides li { padding-left: 1.4em; text-indent: -1.4em; }
+#sides li::before { display: inline-block; width: 1.4em; text-indent: 0; font-weight: 700; }
+#sides .pros li::before { content: "+"; color: var(--blue); }
+#sides .cons li::before { content: "−"; color: var(--red); }
+#versus table { width: 100%; border-collapse: collapse; }
+#versus caption { padding-bottom: 6px; font: 20px var(--toy); text-align: left; }
+#versus :is(th, td) { padding: 8px 10px 8px 0; border-bottom: 1px solid currentColor; text-align: left; vertical-align: top; }
 main[data-mode=agent] { grid-template-columns: minmax(0, 1fr); }
 .agent { display: grid; gap: 18px; background: linear-gradient(var(--stage) 60%, var(--stage-deep)); min-height: 70vh; align-content: start; }
 .agent > :is(div, ol):empty, #agent-status:empty { display: none; }
@@ -183,11 +197,34 @@ pre .now { background: var(--now); font-weight: 700; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 20px; }
 dd { font-weight: 700; }
 
-#log { display: grid; gap: 10px; max-height: 420px; overflow-y: auto; }
+#log { position: relative; display: grid; gap: 28px; max-height: 80vh; overflow-y: auto; padding: 0 4px 8px 0; }
 #log:empty, #quiz:empty { display: none; }
-#log p { max-width: 70ch; padding: 10px 14px; border-radius: 10px; background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
-#log .user { justify-self: end; background: var(--ink); color: var(--bg); }
-#log .error, #quiz .error { background: var(--error-bg); color: var(--error); }
+.turn { display: grid; gap: 10px; }
+.turn .user { justify-self: end; max-width: 80%; padding: 8px 14px; border-radius: 14px 14px 2px; background: var(--ink); color: var(--bg); overflow-wrap: anywhere; }
+.answer { overflow: hidden; border: 2px solid var(--edge); border-radius: 16px; background: var(--key); box-shadow: 0 6px 0 var(--edge); }
+.about { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 18px; background: var(--stage); }
+.about b { font: 17px var(--toy); }
+.cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.cells i { min-width: 30px; padding: 2px 5px; border-radius: 5px; background: var(--block); color: var(--block-ink); font: 15px var(--toy); text-align: center; }
+.cells .compare { background: var(--focus-block); color: var(--focus-ink); }
+.cells .swap { background: var(--red); color: #fff; }
+.cells .pivot { background: #ff9d2e; color: #1c1a17; }
+.cells :is(.done, .found) { background: var(--blue); color: #fff; }
+.body { display: grid; gap: 14px; padding: 18px; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
+.body .key { font: 23px/1.45 var(--toy); }
+.body .key strong { font-weight: 400; }
+.body strong { padding: 0 3px; border-radius: 3px; background: var(--now); }
+.body code { padding: 1px 6px; border-radius: 5px; background: var(--soft); font: 15px Consolas, monospace; }
+.body ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.body li { position: relative; display: grid; padding-left: 42px; }
+.body li::before { counter-increment: n; content: counter(n); position: absolute; top: 1px; width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: var(--bg); font: 17px/28px var(--toy); text-align: center; }
+.body li b { font: 18px/1.6 var(--toy); }
+.remember, .explain { display: grid; gap: 2px; padding: 12px 16px; border-radius: 12px; background: var(--right-bg); overflow-wrap: anywhere; }
+.remember b, .explain b { font: 18px var(--toy); }
+.explain.missed { background: var(--error-bg); }
+.thinking::after { content: "…"; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.turn .error, #quiz .error { padding: 10px 14px; border-radius: 10px; background: var(--error-bg); color: var(--error); overflow-wrap: anywhere; }
 #suggest { display: flex; flex-wrap: wrap; gap: 8px; }
 #suggest button { font-family: inherit; }
 #ask { flex-wrap: nowrap; }
@@ -201,8 +238,6 @@ dd { font-weight: 700; }
 #quiz button:disabled { opacity: 1; }
 #quiz .right { background: var(--right-bg); border-color: var(--blue); font-weight: 700; }
 #quiz .wrong { background: var(--error-bg); }
-#quiz .explain, #quiz .error { padding: 10px 14px; border-radius: 10px; }
-#quiz .explain { background: var(--soft); }
 #quiz-next { justify-self: start; }
 
 @media (max-width: 860px) {
@@ -221,6 +256,7 @@ dd { font-weight: 700; }
   .bars { padding-left: 4px; }
   .bar small { font-size: 11px; margin-right: 0; }
   .block span { font-size: 14px; }
+  #sides, #facts { grid-template-columns: minmax(0, 1fr); }
   #modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #modes button { font-size: 17px; padding: 0 6px; }
   #agent-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -305,6 +341,7 @@ dd { font-weight: 700; }
       <button type="button" id="prev">이전</button>
       <button type="button" id="play" class="main">재생</button>
       <button type="button" id="next">다음</button>
+      <button type="button" id="explain" class="single" data-ask="지금 단계를 쉽게 설명해 줘">이 단계 AI 설명</button>
       <label>속도 <input id="speed" type="range" min="1" max="10" value="5"></label>
     </div>
     <label class="progress"><span id="count"></span>
@@ -318,14 +355,17 @@ dd { font-weight: 700; }
       <li>문제 적기</li><li>계획 승인</li><li>Agent 작업</li><li>결과 검증</li>
     </ol>
     <form id="goal-form">
-      <label class="grow">어떤 배열을 찾아 줄까요?
+      <label class="grow">무엇을 실험해 볼까요?
         <input id="goal" maxlength="300" placeholder="예: 버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열" autocomplete="off" required>
       </label>
       <button type="submit" class="main">계획 세우기</button>
     </form>
     <div id="goal-examples">
       <button type="button">버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열을 찾아줘</button>
-      <button type="button">숫자 8개로 퀵 정렬이 가장 느려지는 배열을 찾아줘</button>
+      <button type="button">정렬되지 않았는데도 삽입 정렬이 모든 정렬 중 비교를 가장 적게 하는 배열을 찾아줘</button>
+      <button type="button">퀵 정렬이 선택 정렬보다 비교는 적은데 쓰기는 많은 배열을 찾아줘</button>
+      <button type="button">"병합 정렬은 항상 버블 정렬보다 비교를 적게 한다"가 틀린 예를 찾아줘</button>
+      <button type="button">무작위 배열에서는 평균적으로 어떤 정렬이 비교를 가장 적게 할까?</button>
       <button type="button">선형 탐색이 이진 탐색보다 빠른 경우를 찾아줘</button>
     </div>
     <p id="agent-status" role="status"></p>
@@ -336,6 +376,13 @@ dd { font-weight: 700; }
   </section>
 
   <section id="result" aria-live="polite" hidden></section>
+
+  <section id="versus" aria-label="차이점과 장단점">
+    <h2 id="versus-title"></h2>
+    <p id="difference"></p>
+    <div id="sides"></div>
+    <div id="facts"></div>
+  </section>
 
   <section class="code single" aria-label="코드">
     <h2 id="name"></h2>
@@ -351,6 +398,7 @@ dd { font-weight: 700; }
     <div id="suggest">
       <button type="button">지금 단계를 쉽게 설명해 줘</button>
       <button type="button">시간 복잡도가 왜 이렇게 돼?</button>
+      <button type="button">방금 설명을 더 쉽게 해 줘</button>
     </div>
     <form id="ask">
       <input id="question" maxlength="500" placeholder="궁금한 점을 적어 주세요" aria-label="질문" autocomplete="off" required>
@@ -799,7 +847,22 @@ function runSteps(key, numbers, target = null) {
 
 // ---------- 실험 Agent의 완료 조건 ----------
 
+const SAMPLES = 200;
+const TIE = 3;
 const METRICS = { compare: "비교 횟수", write: "쓰기 횟수" };
+const KINDS = { sort: "정렬", search: "탐색" };
+const SHAPES = {
+  unsorted: ["정렬되지 않은", (a) => a.some((v, i) => i && a[i - 1] > v)],
+  sorted: ["이미 정렬된", (a) => a.every((v, i) => !i || a[i - 1] <= v)],
+  reversed: ["역순인", (a) => a.every((v, i) => !i || a[i - 1] >= v)],
+  distinct: ["같은 값이 없는", (a) => new Set(a).size === a.length],
+  duplicates: ["같은 값이 있는", (a) => new Set(a).size < a.length],
+};
+const CONFLICTS = [["unsorted", "sorted"], ["sorted", "reversed"], ["distinct", "duplicates"]];
+const PATTERNS = {
+  random: "무작위", sorted: "정렬된", reversed: "역순", nearly_sorted: "거의 정렬된",
+  small_last: "정렬됐지만 가장 작은 값이 맨 뒤인", few_values: "같은 값이 많은", same: "모두 같은 값인",
+};
 
 /** 계획이 올바른지 검사하고, 고칠 것이 없으면 정리한 계획을 돌려준다. info는 { key: {name, kind} }. */
 function checkPlan(plan, info) {
@@ -807,97 +870,177 @@ function checkPlan(plan, info) {
   const stop = (why) => { throw new Error(why); };
   if (typeof plan?.possible !== "boolean" || typeof plan.reason !== "string") stop("형식이 다릅니다");
   if (!Array.isArray(plan.steps) || !isInt(plan.steps.length, 1, 5) || !plan.steps.every((s) => typeof s === "string")) stop("순서가 없습니다");
-  if (!Object.hasOwn(info, plan.algorithm) || !(plan.rival === "none" || Object.hasOwn(info, plan.rival))) stop("없는 알고리즘입니다");
-  if (!Object.hasOwn(METRICS, plan.metric)) stop("없는 측정값입니다");
-  if (!["fewer_than_rival", "more_than_rival", "at_most", "at_least"].includes(plan.relation)) stop("없는 관계입니다");
-  if (!isInt(plan.amount, 0, 500) || !isInt(plan.min_length, 2, 16) || !isInt(plan.max_length, 2, 16)) stop("숫자 범위가 다릅니다");
+  if (!isInt(plan.min_length, 2, 16) || !isInt(plan.max_length, 2, 16)) stop("숫자 범위가 다릅니다");
+  if (!["find", "rank"].includes(plan.experiment) || !Object.hasOwn(KINDS, plan.rank_kind) || !Object.hasOwn(METRICS, plan.rank_metric)
+    || !["fewest", "most"].includes(plan.rank_by) || !Object.hasOwn(PATTERNS, plan.rank_pattern)) stop("없는 실험입니다");
+  if (!Array.isArray(plan.shapes) || plan.shapes.length > 2 || !plan.shapes.every((s) => Object.hasOwn(SHAPES, s))) stop("없는 모양입니다");
+  if (!Array.isArray(plan.conditions) || plan.conditions.length > 3) stop("조건은 3개까지입니다");
+  const conditions = plan.conditions.map((c) => checkCondition(c, info, isInt, stop));
   if (!plan.possible) return plan;
-  const { kind } = info[plan.algorithm];
   if (plan.min_length > plan.max_length) stop("배열 길이 범위가 거꾸로입니다");
-  if (kind === "search" && plan.metric === "write") stop("탐색은 쓰기를 하지 않습니다");
-  if (!plan.relation.endsWith("rival")) return { ...plan, rival: "none" };
-  if (plan.rival === "none" || plan.rival === plan.algorithm || info[plan.rival].kind !== kind) stop("같은 종류의 다른 알고리즘과 견주어야 합니다");
-  if (plan.amount < 1) stop("차이는 1 이상이어야 합니다");
-  return plan;
+  if (plan.experiment === "rank") {
+    if (plan.rank_kind === "search" && plan.rank_metric === "write") stop("탐색은 쓰기를 하지 않습니다");
+    return { ...plan, conditions };
+  }
+  if (!conditions.length) stop("조건이 없습니다");
+  if (new Set(conditions.map((c) => info[c.algorithm].kind)).size > 1) stop("정렬 조건과 탐색 조건을 섞을 수 없습니다");
+  if (CONFLICTS.some((pair) => pair.every((s) => plan.shapes.includes(s)))) stop("함께 만족할 수 없는 모양입니다");
+  return { ...plan, conditions };
+}
+
+function checkCondition(c, info, isInt, stop) {
+  if (!Object.hasOwn(info, c?.algorithm) || !(["none", "all"].includes(c.rival) || Object.hasOwn(info, c.rival))) stop("없는 알고리즘입니다");
+  if (!Object.hasOwn(METRICS, c.metric)) stop("없는 측정값입니다");
+  if (!["fewer_than_rival", "more_than_rival", "at_most", "at_least"].includes(c.relation)) stop("없는 관계입니다");
+  if (!isInt(c.amount, 0, 500)) stop("숫자 범위가 다릅니다");
+  const { kind } = info[c.algorithm];
+  if (kind === "search" && c.metric === "write") stop("탐색은 쓰기를 하지 않습니다");
+  if (!c.relation.endsWith("rival")) return { ...c, rival: "none" };
+  if (c.rival !== "all" && (c.rival === c.algorithm || info[c.rival]?.kind !== kind)) stop("같은 종류의 다른 알고리즘과 견주어야 합니다");
+  if (c.amount < 1) stop("차이는 1 이상이어야 합니다");
+  return c;
+}
+
+const keysOf = (kind, info) => Object.keys(info).filter((key) => info[key].kind === kind);
+
+function rivalsOf(c, info) {
+  if (c.rival === "all") return keysOf(info[c.algorithm].kind, info).filter((key) => key !== c.algorithm);
+  return c.rival === "none" ? [] : [c.rival];
 }
 
 function conditionText(plan, info) {
   const length = plan.min_length === plan.max_length ? `숫자 ${plan.min_length}개` : `숫자 ${plan.min_length}~${plan.max_length}개`;
-  const start = `${length} 배열에서 ${info[plan.algorithm].name}의 ${METRICS[plan.metric]}가`;
-  if (plan.rival !== "none") {
-    return `${start} ${info[plan.rival].name}보다 ${plan.amount}번 이상 ${plan.relation === "fewer_than_rival" ? "적다" : "많다"}`;
+  if (plan.experiment === "rank") {
+    return `${PATTERNS[plan.rank_pattern]} 배열(${length})에서 평균 ${METRICS[plan.rank_metric]}가 가장 ${plan.rank_by === "fewest" ? "적은" : "많은"} `
+      + `${KINDS[plan.rank_kind]} 알고리즘을 맞힌다. 새 배열 ${SAMPLES}개로 다시 재서 확인하고, 1등과 ${TIE}% 이내면 공동 1등으로 본다`;
   }
-  return `${start} ${plan.amount}번 ${plan.relation === "at_most" ? "이하" : "이상"}이다`;
+  const texts = plan.conditions.map((c) => {
+    const start = `${info[c.algorithm].name}의 ${METRICS[c.metric]}가`;
+    if (c.rival === "none") return `${start} ${c.amount}번 ${c.relation === "at_most" ? "이하" : "이상"}이다`;
+    const rival = c.rival === "all" ? `다른 모든 ${KINDS[info[c.algorithm].kind]}` : info[c.rival].name;
+    return `${start} ${rival}보다 ${c.amount}번 이상 ${c.relation === "fewer_than_rival" ? "적다" : "많다"}`;
+  });
+  return `${plan.shapes.map((s) => `${SHAPES[s][0]} `).join("")}${length} 배열에서 ${texts.join(", 그리고 ")}`;
 }
 
 const measure = (key, numbers, target) => runSteps(key, numbers, target).at(-1).counts;
+const average = (total, count) => Math.floor((total * 20 + count) / (2 * count)) / 10;
 
-function verifyPlan(plan, numbers, target, info) {
-  const keys = plan.rival === "none" ? [plan.algorithm] : [plan.algorithm, plan.rival];
-  const [mine, other] = keys.map((key) => measure(key, numbers, target)[plan.metric]);
-  const ok = {
-    fewer_than_rival: other - mine >= plan.amount, more_than_rival: mine - other >= plan.amount,
-    at_most: mine <= plan.amount, at_least: mine >= plan.amount,
-  }[plan.relation];
-  const lengthOk = plan.min_length <= numbers.length && numbers.length <= plan.max_length;
-  return {
-    ok: ok && lengthOk, length_ok: lengthOk, metric: METRICS[plan.metric],
-    counts: keys.map((key, i) => ({ algorithm: key, name: info[key].name, value: [mine, other][i] })),
-  };
+/** 완료 조건을 검사한 결과와, 조건까지 모자란 정도(0이면 만족)를 돌려준다. */
+function judge(plan, numbers, target, info) {
+  const lines = [];
+  let missing = 0;
+  let play = null;
+  if (numbers.length < plan.min_length || numbers.length > plan.max_length) {
+    lines.push({ ok: false, text: `배열 길이가 ${numbers.length}개라서 조건과 다릅니다` });
+    missing += 1000;
+  }
+  for (const shape of plan.shapes) {
+    const [name, fits] = SHAPES[shape];
+    if (fits(numbers)) continue;
+    lines.push({ ok: false, text: `${name} 배열이어야 합니다` });
+    missing += 1000;
+  }
+  for (const c of plan.conditions) {
+    const rivals = rivalsOf(c, info);
+    const counts = [c.algorithm, ...rivals].map((key) => [key, measure(key, numbers, target)[c.metric]]);
+    const mine = counts[0][1];
+    let closest = "none";
+    let short = c.relation === "at_most" ? mine - c.amount : c.amount - mine;
+    if (rivals.length) {
+      const gaps = counts.slice(1).map(([, v]) => (c.relation === "fewer_than_rival" ? v - mine : mine - v));
+      const smallest = Math.min(...gaps);
+      closest = rivals[gaps.indexOf(smallest)];
+      short = c.amount - smallest;
+    }
+    play ??= { algorithm: c.algorithm, rival: closest };
+    missing += Math.max(0, short);
+    lines.push({ ok: short <= 0, text: `${METRICS[c.metric]}: ${counts.map(([key, v]) => `${info[key].name} ${v}번`).join(", ")}` });
+  }
+  return [{ ok: missing === 0, lines, play }, missing];
+}
+
+const verifyArray = (plan, numbers, target, info) => judge(plan, numbers, target, info)[0];
+
+/** samples는 [배열, 찾을 값] 목록. 직접 평균을 내어 winner가 1등(또는 공동 1등)인지 검사한다. */
+function verifyWinner(plan, winner, samples, info) {
+  const keys = keysOf(plan.rank_kind, info);
+  if (!keys.includes(winner)) throw new Error(`${KINDS[plan.rank_kind]} 알고리즘 중에서 골라야 합니다`);
+  const totals = Object.fromEntries(keys.map((key) => [key, samples.reduce((sum, s) => sum + measure(key, ...s)[plan.rank_metric], 0)]));
+  const fewest = plan.rank_by === "fewest";
+  const ranking = [...keys].sort((a, b) => (fewest ? totals[a] - totals[b] : totals[b] - totals[a]));
+  const best = totals[ranking[0]];
+  const mine = totals[winner];
+  const ok = fewest ? mine * 100 <= best * (100 + TIE) : mine * (100 + TIE) >= best * 100;
+  const text = `배열 ${samples.length}개의 평균 ${METRICS[plan.rank_metric]}: ${ranking
+    .map((key) => `${info[key].name} ${average(totals[key], samples.length).toFixed(1)}번`).join(", ")}`;
+  return { ok, lines: [{ ok, text }], play: { algorithm: winner, rival: ranking.find((key) => key !== winner) } };
 }
 </script>
 <script>
-const DATA = {"algorithms": [{"key": "bubble", "name": "버블 정렬", "kind": "sort", "code": "def bubble_sort(a):\n    for end in range(len(a) - 1, 0, -1):\n        swapped = False\n        for i in range(end):\n            if a[i] > a[i + 1]:\n                a[i], a[i + 1] = a[i + 1], a[i]\n                swapped = True\n        if not swapped:\n            break\n    return a", "summary": "이웃한 두 값을 비교해 큰 값을 뒤로 보내기를 반복합니다.", "complexity": {"best": "O(n)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}}, {"key": "selection", "name": "선택 정렬", "kind": "sort", "code": "def selection_sort(a):\n    for start in range(len(a) - 1):\n        smallest = start\n        for i in range(start + 1, len(a)):\n            if a[i] < a[smallest]:\n                smallest = i\n        a[start], a[smallest] = a[smallest], a[start]\n    return a", "summary": "남은 값 중 가장 작은 값을 골라 앞에서부터 채웁니다.", "complexity": {"best": "O(n²)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}}, {"key": "insertion", "name": "삽입 정렬", "kind": "sort", "code": "def insertion_sort(a):\n    for i in range(1, len(a)):\n        j = i\n        while j > 0 and a[j - 1] > a[j]:\n            a[j - 1], a[j] = a[j], a[j - 1]\n            j -= 1\n    return a", "summary": "값을 하나씩 꺼내 이미 정렬된 왼쪽 구간의 알맞은 자리에 끼웁니다.", "complexity": {"best": "O(n)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}}, {"key": "merge", "name": "병합 정렬", "kind": "sort", "code": "def merge_sort(a, lo=0, hi=None):\n    if hi is None:\n        hi = len(a) - 1\n    if lo >= hi:\n        return a\n    mid = (lo + hi) // 2\n    merge_sort(a, lo, mid)\n    merge_sort(a, mid + 1, hi)\n    left, right = a[lo:mid + 1], a[mid + 1:hi + 1]\n    for k in range(lo, hi + 1):\n        if not right or (left and left[0] <= right[0]):\n            a[k] = left.pop(0)\n        else:\n            a[k] = right.pop(0)\n    return a", "summary": "반으로 계속 나눈 뒤, 정렬된 묶음끼리 합칩니다.", "complexity": {"best": "O(n log n)", "average": "O(n log n)", "worst": "O(n log n)", "space": "O(n)"}}, {"key": "quick", "name": "퀵 정렬", "kind": "sort", "code": "def quick_sort(a, lo=0, hi=None):\n    if hi is None:\n        hi = len(a) - 1\n    if lo >= hi:\n        return a\n    pivot = a[hi]\n    p = lo\n    for i in range(lo, hi):\n        if a[i] < pivot:\n            a[i], a[p] = a[p], a[i]\n            p += 1\n    a[p], a[hi] = a[hi], a[p]\n    quick_sort(a, lo, p - 1)\n    quick_sort(a, p + 1, hi)\n    return a", "summary": "기준값보다 작은 값과 큰 값으로 나누기를 반복합니다.", "complexity": {"best": "O(n log n)", "average": "O(n log n)", "worst": "O(n²)", "space": "O(log n)"}}, {"key": "linear", "name": "선형 탐색", "kind": "search", "code": "def linear_search(a, target):\n    for i in range(len(a)):\n        if a[i] == target:\n            return i\n    return -1", "summary": "처음부터 끝까지 하나씩 확인합니다.", "complexity": {"best": "O(1)", "average": "O(n)", "worst": "O(n)", "space": "O(1)"}}, {"key": "binary", "name": "이진 탐색", "kind": "search", "code": "def binary_search(a, target):\n    left, right = 0, len(a) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if a[mid] == target:\n            return mid\n        if a[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1", "summary": "정렬된 배열의 가운데를 확인하고 절반씩 버립니다.", "complexity": {"best": "O(1)", "average": "O(log n)", "worst": "O(log n)", "space": "O(1)"}}], "model": "gemini-3.5-flash-lite", "prompts": {"chat": "당신은 알고리즘 시각화 웹사이트의 학습 도우미입니다. 상대는 프로그래밍을 막 배우기 시작한 학생입니다.\n\n- 한국어로, 쉬운 말로 답합니다. 보통 3~5문장이면 충분합니다.\n- 함께 전달되는 화면 상태(알고리즘, 배열, 현재 단계)의 실제 숫자를 예로 들어 설명합니다.\n- 화면이 일반 텍스트로 표시되므로 마크다운 기호나 표를 쓰지 않습니다.\n- 알고리즘이나 프로그래밍과 관계없는 질문은 짧게 사양하고 학습 주제로 안내합니다.", "quiz": "당신은 알고리즘을 처음 배우는 학생에게 객관식 문제를 내는 선생님입니다.\n\n- 주어진 <자료>만으로 답을 확인할 수 있는 문제를 한국어로 하나 냅니다.\n- 보기 4개 중 정답은 정확히 하나여야 합니다. 나머지 셋은 어떤 경우에도 틀린 내용이어야 합니다. 예를 들어 정답이 변수 이름이면, 그 변수가 가질 수 있는 숫자를 다른 보기로 쓰지 않습니다.\n- 학생에게는 <자료>가 보이지 않으므로 \"제시된 자료\"라는 말을 쓰지 않고, 코드를 물을 때는 해당 줄을 문제에 적습니다.\n- 해설은 왜 그 답이 맞는지 2~3문장으로 설명합니다. 보기 순서는 나중에 섞이므로 보기의 번호를 말하지 않습니다.\n- 마크다운 기호를 쓰지 않습니다.", "plan": "당신은 알고리즘 실험을 설계하는 Agent입니다. 학생의 목표를, 배열을 찾아 숫자로 확인할 수 있는 실험 계획으로 바꿉니다.\n\n- 측정할 수 있는 것은 비교 횟수(compare)와 쓰기 횟수(write)뿐입니다. \"빠르다, 느리다\"는 비교 횟수로 봅니다.\n- 배열은 1~99 정수 2~16개입니다. 학생이 개수를 말하지 않으면 6~10개로 합니다.\n- 두 알고리즘을 견줄 때는 정렬끼리, 탐색끼리만 됩니다. 학생이 차이를 말하지 않으면 amount는 1입니다.\n- \"가장 느린 배열\"처럼 최대나 최소를 찾는 목표는 이론으로 알 수 있는 횟수를 기준으로 at_least나 at_most를 씁니다. 예: 퀵 정렬의 최대 비교 횟수는 n(n-1)/2이므로 8개면 28.\n- 목표가 이루어질지는 실험으로 확인할 일이니 미리 판단하지 않습니다. 이상하거나 어려워 보여도 횟수로 확인할 수 있으면 possible은 true입니다. 배열의 상태에 따라 단순한 알고리즘이 더 적게 비교할 수도 있습니다.\n- 선형 탐색과 이진 탐색도 견줄 수 있습니다. 이진 탐색을 실행할 때는 배열을 자동으로 정렬합니다.\n- possible이 false인 경우는 알고리즘 횟수와 관계없는 목표뿐입니다(날씨, 코드 작성 부탁 등). 이유를 쉬운 한국어로 씁니다.\n- steps에는 어떤 배열을 왜 시험할지 적습니다. 답이 되는 배열을 미리 적지 않습니다.", "run": "당신은 알고리즘 실험 Agent입니다. 도구로 배열을 만들고 실행해 보면서 완료 조건을 만족하는 배열을 찾습니다.\n\n- 추측하지 말고 도구로 잰 숫자를 보고 다음 실험을 정합니다. 한 번 실패한 배열을 다시 시험하지 않습니다.\n- 조건을 만족하는 배열을 확인하면 바로 submit_answer로 제출합니다. 검증에 실패하면 결과를 보고 다른 배열을 찾습니다.\n- 탐색 알고리즘에는 target을 꼭 넣습니다."}, "schemas": {"quiz": {"properties": {"question": {"minLength": 1, "title": "Question", "type": "string"}, "choices": {"items": {"type": "string"}, "maxItems": 4, "minItems": 4, "title": "Choices", "type": "array"}, "answer": {"description": "정답 보기의 위치. 첫 번째 보기가 0", "maximum": 3, "minimum": 0, "title": "Answer", "type": "integer"}, "explanation": {"minLength": 1, "title": "Explanation", "type": "string"}}, "required": ["question", "choices", "answer", "explanation"], "title": "Quiz", "type": "object"}, "plan": {"properties": {"possible": {"description": "배열을 찾아 숫자로 확인할 수 있는 목표이면 true", "title": "Possible", "type": "boolean"}, "reason": {"description": "possible이 false인 이유. 가능하면 목표를 한 문장으로 다시 쓴 것", "title": "Reason", "type": "string"}, "algorithm": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Algorithm", "type": "string"}, "metric": {"enum": ["compare", "write"], "title": "Metric", "type": "string"}, "relation": {"enum": ["fewer_than_rival", "more_than_rival", "at_most", "at_least"], "title": "Relation", "type": "string"}, "rival": {"description": "견줄 알고리즘. at_most와 at_least이면 none", "enum": ["none", "bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Rival", "type": "string"}, "amount": {"description": "rival과의 최소 차이(1 이상), 또는 at_most/at_least의 기준 횟수", "maximum": 500, "minimum": 0, "title": "Amount", "type": "integer"}, "min_length": {"maximum": 16, "minimum": 2, "title": "Min Length", "type": "integer"}, "max_length": {"maximum": 16, "minimum": 2, "title": "Max Length", "type": "integer"}, "steps": {"description": "실험 순서. 한국어 짧은 문장", "items": {"type": "string"}, "maxItems": 5, "minItems": 1, "title": "Steps", "type": "array"}}, "required": ["possible", "reason", "algorithm", "metric", "relation", "rival", "amount", "min_length", "max_length", "steps"], "title": "Plan", "type": "object"}}, "tools": [{"name": "make_array", "description": "원하는 모양의 배열을 만든다. sorted 정렬됨, reversed 역순, nearly_sorted 거의 정렬됨, random 무작위, same 모두 같은 값", "parametersJsonSchema": {"properties": {"pattern": {"enum": ["sorted", "reversed", "nearly_sorted", "random", "same"], "title": "Pattern", "type": "string"}, "length": {"maximum": 16, "minimum": 2, "title": "Length", "type": "integer"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["pattern", "length", "why"], "title": "ArrayInput", "type": "object"}}, {"name": "run_algorithm", "description": "알고리즘 하나를 배열에 실행해 비교 횟수와 쓰기 횟수를 잰다", "parametersJsonSchema": {"properties": {"algorithm": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Algorithm", "type": "string"}, "numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["algorithm", "numbers", "why"], "title": "RunInput", "type": "object"}}, {"name": "compare_algorithms", "description": "같은 배열로 두 알고리즘을 실행해 횟수를 견준다", "parametersJsonSchema": {"properties": {"first": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "First", "type": "string"}, "second": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Second", "type": "string"}, "numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["first", "second", "numbers", "why"], "title": "CompareInput", "type": "object"}}, {"name": "submit_answer", "description": "완료 조건을 만족하는 배열을 찾았을 때 제출한다. 프로그램이 다시 실행해 검증한다", "parametersJsonSchema": {"properties": {"numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 배열이 조건을 만족하는 까닭. 학생이 이해할 한국어 2~3문장", "title": "Why", "type": "string"}}, "required": ["numbers", "why"], "title": "SubmitInput", "type": "object"}}], "limits": {"turns": 10, "tools": 20}, "topics": ["알고리즘이 동작하는 방식", "시간 복잡도와 추가 메모리", "코드의 특정 줄이 하는 일", "작은 배열에 적용했을 때 첫 비교에서 일어나는 일"]};
+const DATA = {"algorithms": [{"key": "bubble", "name": "버블 정렬", "kind": "sort", "code": "def bubble_sort(a):\n    for end in range(len(a) - 1, 0, -1):\n        swapped = False\n        for i in range(end):\n            if a[i] > a[i + 1]:\n                a[i], a[i + 1] = a[i + 1], a[i]\n                swapped = True\n        if not swapped:\n            break\n    return a", "summary": "이웃한 두 값을 비교해 큰 값을 뒤로 보내기를 반복합니다.", "complexity": {"best": "O(n)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}, "stable": true, "pros": ["코드가 짧고 이해하기 쉽습니다", "이미 정렬된 배열이면 한 번만 훑고 끝납니다"], "cons": ["값이 한 번에 한 칸씩만 움직여 쓰기가 많습니다", "배열이 길어지면 비교가 빠르게 늘어납니다"], "when": "정렬의 원리를 처음 배울 때, 이미 정렬됐는지 확인할 때", "versus": {"selection": "버블 정렬은 이웃끼리 계속 자리를 바꾸고, 선택 정렬은 가장 작은 값을 찾은 뒤 한 번만 바꿉니다. 그래서 역순처럼 많이 뒤섞인 배열에서는 선택 정렬의 쓰기가 훨씬 적고, 이미 정렬된 배열에서는 일찍 멈추는 버블 정렬이 훨씬 유리합니다.", "insertion": "둘 다 이웃한 값을 바꿔 가며 정렬해서 쓰기 횟수가 똑같습니다. 차이는 비교입니다. 삽입 정렬은 알맞은 자리를 찾는 순간 멈추므로 버블 정렬보다 비교를 더 하는 일이 없습니다.", "merge": "버블 정렬은 값을 한 칸씩 옮기고, 병합 정렬은 반씩 나눈 뒤 묶음째 합칩니다. 뒤섞인 배열은 길어질수록 병합 정렬이 크게 앞서지만 추가 메모리가 필요합니다. 이미 정렬된 배열에서는 한 번만 훑는 버블 정렬이 이깁니다.", "quick": "버블 정렬은 값을 한 칸씩 옮기고, 퀵 정렬은 기준값을 두고 작은 값을 멀리까지 한 번에 보냅니다. 길고 뒤섞인 배열에서는 퀵 정렬이 앞서지만, 이미 정렬된 배열에서는 버블 정렬은 최선, 퀵 정렬은 최악이 되어 순위가 뒤집힙니다."}}, {"key": "selection", "name": "선택 정렬", "kind": "sort", "code": "def selection_sort(a):\n    for start in range(len(a) - 1):\n        smallest = start\n        for i in range(start + 1, len(a)):\n            if a[i] < a[smallest]:\n                smallest = i\n        a[start], a[smallest] = a[smallest], a[start]\n    return a", "summary": "남은 값 중 가장 작은 값을 골라 앞에서부터 채웁니다.", "complexity": {"best": "O(n²)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}, "stable": false, "pros": ["배열이 어떻게 섞여 있어도 쓰기 횟수가 적고 일정합니다", "추가 메모리가 거의 필요 없습니다"], "cons": ["이미 정렬된 배열도 끝까지 비교합니다", "배열이 길어지면 비교가 빠르게 늘어납니다"], "when": "값을 옮기는 일이 비교보다 훨씬 힘들 때", "versus": {"bubble": "버블 정렬은 이웃끼리 계속 자리를 바꾸고, 선택 정렬은 가장 작은 값을 찾은 뒤 한 번만 바꿉니다. 그래서 역순처럼 많이 뒤섞인 배열에서는 선택 정렬의 쓰기가 훨씬 적고, 이미 정렬된 배열에서는 일찍 멈추는 버블 정렬이 훨씬 유리합니다.", "insertion": "선택 정렬은 배열이 어떤 상태든 비교 횟수가 똑같고, 삽입 정렬은 정렬돼 있을수록 비교가 줄어듭니다. 쓰기는 반대입니다. 많이 뒤섞여 있으면 삽입 정렬의 쓰기가 크게 늘지만 선택 정렬은 늘 일정합니다.", "merge": "둘 다 배열의 상태에 크게 흔들리지 않습니다. 대신 아끼는 것이 다릅니다. 병합 정렬은 비교를 아끼고 추가 메모리를 쓰며, 선택 정렬은 비교를 많이 하는 대신 쓰기와 메모리를 아낍니다.", "quick": "둘 다 한 번에 값 하나의 자리를 확정합니다. 선택 정렬은 매번 남은 값을 모두 훑지만, 퀵 정렬은 확정하면서 나머지를 두 묶음으로 나눠 비교를 줄입니다. 정렬된 배열처럼 묶음이 한쪽으로 쏠리면 퀵 정렬의 비교 횟수도 선택 정렬과 같아집니다."}}, {"key": "insertion", "name": "삽입 정렬", "kind": "sort", "code": "def insertion_sort(a):\n    for i in range(1, len(a)):\n        j = i\n        while j > 0 and a[j - 1] > a[j]:\n            a[j - 1], a[j] = a[j], a[j - 1]\n            j -= 1\n    return a", "summary": "값을 하나씩 꺼내 이미 정렬된 왼쪽 구간의 알맞은 자리에 끼웁니다.", "complexity": {"best": "O(n)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}, "stable": true, "pros": ["거의 정렬된 배열에서 아주 빠릅니다", "짧은 배열에 잘 맞고 추가 메모리가 거의 필요 없습니다"], "cons": ["역순 배열에서는 비교와 쓰기가 모두 많습니다", "길고 뒤섞인 배열에는 느립니다"], "when": "배열이 짧거나 거의 정렬돼 있을 때", "versus": {"bubble": "둘 다 이웃한 값을 바꿔 가며 정렬해서 쓰기 횟수가 똑같습니다. 차이는 비교입니다. 삽입 정렬은 알맞은 자리를 찾는 순간 멈추므로 버블 정렬보다 비교를 더 하는 일이 없습니다.", "selection": "선택 정렬은 배열이 어떤 상태든 비교 횟수가 똑같고, 삽입 정렬은 정렬돼 있을수록 비교가 줄어듭니다. 쓰기는 반대입니다. 많이 뒤섞여 있으면 삽입 정렬의 쓰기가 크게 늘지만 선택 정렬은 늘 일정합니다.", "merge": "삽입 정렬은 짧거나 거의 정렬된 배열에, 병합 정렬은 길고 뒤섞인 배열에 강합니다. 약점을 서로 채워 주기 때문에 파이썬의 기본 정렬도 두 방식을 섞어 만들었습니다.", "quick": "잘하는 배열이 정반대입니다. 이미 정렬된 배열에서 삽입 정렬은 최선이고, 맨 뒤 값을 기준으로 삼는 퀵 정렬은 최악입니다. 길고 뒤섞인 배열에서는 퀵 정렬이 앞섭니다."}}, {"key": "merge", "name": "병합 정렬", "kind": "sort", "code": "def merge_sort(a, lo=0, hi=None):\n    if hi is None:\n        hi = len(a) - 1\n    if lo >= hi:\n        return a\n    mid = (lo + hi) // 2\n    merge_sort(a, lo, mid)\n    merge_sort(a, mid + 1, hi)\n    left, right = a[lo:mid + 1], a[mid + 1:hi + 1]\n    for k in range(lo, hi + 1):\n        if not right or (left and left[0] <= right[0]):\n            a[k] = left.pop(0)\n        else:\n            a[k] = right.pop(0)\n    return a", "summary": "반으로 계속 나눈 뒤, 정렬된 묶음끼리 합칩니다.", "complexity": {"best": "O(n log n)", "average": "O(n log n)", "worst": "O(n log n)", "space": "O(n)"}, "stable": true, "pros": ["어떤 배열이 와도 속도가 안정적입니다", "길고 뒤섞인 배열에서도 비교가 적습니다"], "cons": ["묶음을 담아 둘 추가 메모리가 필요합니다", "이미 정렬된 배열도 나누고 합치는 일을 다 합니다"], "when": "배열이 길 때, 최악의 경우에도 느려지면 안 될 때", "versus": {"bubble": "버블 정렬은 값을 한 칸씩 옮기고, 병합 정렬은 반씩 나눈 뒤 묶음째 합칩니다. 뒤섞인 배열은 길어질수록 병합 정렬이 크게 앞서지만 추가 메모리가 필요합니다. 이미 정렬된 배열에서는 한 번만 훑는 버블 정렬이 이깁니다.", "selection": "둘 다 배열의 상태에 크게 흔들리지 않습니다. 대신 아끼는 것이 다릅니다. 병합 정렬은 비교를 아끼고 추가 메모리를 쓰며, 선택 정렬은 비교를 많이 하는 대신 쓰기와 메모리를 아낍니다.", "insertion": "삽입 정렬은 짧거나 거의 정렬된 배열에, 병합 정렬은 길고 뒤섞인 배열에 강합니다. 약점을 서로 채워 주기 때문에 파이썬의 기본 정렬도 두 방식을 섞어 만들었습니다.", "quick": "둘 다 나눠서 해결하지만 일하는 때가 다릅니다. 병합 정렬은 그냥 반으로 나눈 뒤 합칠 때 비교하고, 퀵 정렬은 나눌 때 비교하고 합칠 일이 없습니다. 병합 정렬은 늘 안정적인 대신 추가 메모리가 필요하고, 퀵 정렬은 메모리를 아끼는 대신 운이 나쁘면 크게 느려집니다."}}, {"key": "quick", "name": "퀵 정렬", "kind": "sort", "code": "def quick_sort(a, lo=0, hi=None):\n    if hi is None:\n        hi = len(a) - 1\n    if lo >= hi:\n        return a\n    pivot = a[hi]\n    p = lo\n    for i in range(lo, hi):\n        if a[i] < pivot:\n            a[i], a[p] = a[p], a[i]\n            p += 1\n    a[p], a[hi] = a[hi], a[p]\n    quick_sort(a, lo, p - 1)\n    quick_sort(a, p + 1, hi)\n    return a", "summary": "기준값보다 작은 값과 큰 값으로 나누기를 반복합니다.", "complexity": {"best": "O(n log n)", "average": "O(n log n)", "worst": "O(n²)", "space": "O(log n)"}, "stable": false, "pros": ["길고 뒤섞인 배열에서 빠릅니다", "병합 정렬보다 추가 메모리를 적게 씁니다"], "cons": ["기준값이 한쪽으로 치우치면 아주 느려집니다", "맨 뒤 값을 기준으로 삼는 이 코드는 정렬된 배열에서 최악입니다"], "when": "배열이 길고 잘 섞여 있으며 메모리를 아끼고 싶을 때", "versus": {"bubble": "버블 정렬은 값을 한 칸씩 옮기고, 퀵 정렬은 기준값을 두고 작은 값을 멀리까지 한 번에 보냅니다. 길고 뒤섞인 배열에서는 퀵 정렬이 앞서지만, 이미 정렬된 배열에서는 버블 정렬은 최선, 퀵 정렬은 최악이 되어 순위가 뒤집힙니다.", "selection": "둘 다 한 번에 값 하나의 자리를 확정합니다. 선택 정렬은 매번 남은 값을 모두 훑지만, 퀵 정렬은 확정하면서 나머지를 두 묶음으로 나눠 비교를 줄입니다. 정렬된 배열처럼 묶음이 한쪽으로 쏠리면 퀵 정렬의 비교 횟수도 선택 정렬과 같아집니다.", "insertion": "잘하는 배열이 정반대입니다. 이미 정렬된 배열에서 삽입 정렬은 최선이고, 맨 뒤 값을 기준으로 삼는 퀵 정렬은 최악입니다. 길고 뒤섞인 배열에서는 퀵 정렬이 앞섭니다.", "merge": "둘 다 나눠서 해결하지만 일하는 때가 다릅니다. 병합 정렬은 그냥 반으로 나눈 뒤 합칠 때 비교하고, 퀵 정렬은 나눌 때 비교하고 합칠 일이 없습니다. 병합 정렬은 늘 안정적인 대신 추가 메모리가 필요하고, 퀵 정렬은 메모리를 아끼는 대신 운이 나쁘면 크게 느려집니다."}}, {"key": "linear", "name": "선형 탐색", "kind": "search", "code": "def linear_search(a, target):\n    for i in range(len(a)):\n        if a[i] == target:\n            return i\n    return -1", "summary": "처음부터 끝까지 하나씩 확인합니다.", "complexity": {"best": "O(1)", "average": "O(n)", "worst": "O(n)", "space": "O(1)"}, "pros": ["정렬되지 않은 배열에서도 바로 쓸 수 있습니다", "찾는 값이 앞쪽에 있으면 금방 끝납니다"], "cons": ["값이 뒤쪽에 있거나 없으면 끝까지 확인해야 합니다", "배열이 2배가 되면 최악의 비교 횟수도 2배가 됩니다"], "when": "배열이 짧거나 정렬돼 있지 않을 때, 한 번만 찾을 때", "versus": {"binary": "선형 탐색은 앞에서부터 하나씩 확인하고, 이진 탐색은 가운데를 보고 절반을 버립니다. 긴 배열에서는 이진 탐색이 훨씬 빠르지만 배열이 정렬돼 있어야 합니다. 찾는 값이 맨 앞에 있으면 선형 탐색이 이깁니다."}}, {"key": "binary", "name": "이진 탐색", "kind": "search", "code": "def binary_search(a, target):\n    left, right = 0, len(a) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if a[mid] == target:\n            return mid\n        if a[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1", "summary": "정렬된 배열의 가운데를 확인하고 절반씩 버립니다.", "complexity": {"best": "O(1)", "average": "O(log n)", "worst": "O(log n)", "space": "O(1)"}, "pros": ["비교할 때마다 절반을 버려서 긴 배열에서도 빠릅니다", "배열이 2배가 돼도 최악의 비교는 1번만 늘어납니다"], "cons": ["배열이 정렬돼 있어야만 쓸 수 있습니다", "찾는 값이 맨 앞에 있어도 가운데부터 확인합니다"], "when": "정렬된 긴 배열에서 여러 번 찾을 때", "versus": {"linear": "선형 탐색은 앞에서부터 하나씩 확인하고, 이진 탐색은 가운데를 보고 절반을 버립니다. 긴 배열에서는 이진 탐색이 훨씬 빠르지만 배열이 정렬돼 있어야 합니다. 찾는 값이 맨 앞에 있으면 선형 탐색이 이깁니다."}}], "model": "gemini-3.5-flash-lite", "prompts": {"chat": "당신은 알고리즘 시각화 웹사이트의 학습 도우미입니다. 상대는 프로그래밍을 막 배우기 시작한 학생입니다.\n\n- 한국어 존댓말로, 쉬운 말로 답합니다.\n- 화면이 답을 카드로 꾸며 보여 주므로 아래 형식을 지킵니다. 인사말과 맺음말은 쓰지 않습니다.\n  첫 줄: 질문의 답을 한 문장(40자 안팎)으로 씁니다.\n  다음 2~4줄: \"- 짧은 제목: 설명\" 모양으로, 한 줄에 한 가지씩 한두 문장으로 씁니다. 제목은 10자 안팎입니다.\n  마지막 줄: \"기억하기: \"로 시작하는 한 문장입니다.\n- 꼭 봐야 할 말이나 숫자는 **두 별표**로, 코드는 `역따옴표`로 감쌉니다. 한 줄에 한두 곳만 강조합니다.\n- 지금 단계를 설명할 때는 직전 배열과 현재 배열을 견줘 무엇이 왜 바뀌었는지 말합니다. 자리를 바꾼 단계라면 비교는 바꾸기 전의 순서로 설명합니다.\n- 시간 복잡도는 소리 나는 대로 풀어 쓰지 않고 O(n²), O(n log n)처럼 기호로 쓴 뒤 뜻을 설명합니다.\n- 함께 전달되는 화면 상태(알고리즘, 배열, 현재 단계)의 실제 숫자를 예로 들어 설명합니다.\n- 위에서 정한 것 말고 다른 마크다운 기호나 표는 쓰지 않습니다.\n- 알고리즘이나 프로그래밍과 관계없는 질문은 형식을 지키지 않고 한 문장으로 사양하며 학습 주제로 안내합니다.", "quiz": "당신은 알고리즘을 처음 배우는 학생에게 객관식 문제를 내는 선생님입니다.\n\n- 주어진 <자료>만으로 답을 확인할 수 있는 문제를 한국어로 하나 냅니다.\n- 보기 4개 중 정답은 정확히 하나여야 합니다. 나머지 셋은 어떤 경우에도 틀린 내용이어야 합니다. 예를 들어 정답이 변수 이름이면, 그 변수가 가질 수 있는 숫자를 다른 보기로 쓰지 않습니다.\n- 학생에게는 <자료>가 보이지 않으므로 \"제시된 자료\"라는 말을 쓰지 않고, 코드를 물을 때는 해당 줄을 문제에 적습니다.\n- 해설은 왜 그 답이 맞는지 2~3문장으로 설명합니다. 보기 순서는 나중에 섞이므로 보기의 번호를 말하지 않습니다.\n- 마크다운 기호를 쓰지 않습니다.", "plan": "당신은 알고리즘 실험을 설계하는 Agent입니다. 학생의 목표를 횟수로 확인할 수 있는 실험 계획으로 바꿉니다.\n\n실험 종류(experiment)\n- find: 조건에 맞는 배열 하나를 찾습니다. \"~하는 배열\", \"~하는 경우\", \"~가 틀린 예(반례)\"가 여기에 속합니다.\n- rank: 배열 하나가 아니라 여러 배열의 평균으로 1등 알고리즘을 가립니다. \"평균적으로\", \"보통\", \"대체로 어느 것이 제일\"이 여기에 속합니다. rank_로 시작하는 값에 내용을 적고 conditions와 shapes는 비웁니다.\n\n공통\n- 측정할 수 있는 것은 비교 횟수(compare)와 쓰기 횟수(write)뿐입니다. \"빠르다, 느리다\"는 비교 횟수로 봅니다. 탐색은 비교 횟수만 잽니다.\n- 배열은 1~99 정수 2~16개입니다. 학생이 개수를 말하지 않으면 6~10개로 합니다.\n- 정렬끼리, 탐색끼리만 견줍니다. 이진 탐색을 실행할 때는 배열을 자동으로 정렬하므로 선형 탐색과 견줄 수 있습니다.\n\nfind의 조건(conditions)\n- 학생이 말한 조건마다 하나씩, 최대 3개를 적습니다. 말하지 않은 조건을 더하지 않습니다.\n- \"모든 정렬 중 가장 적게\"처럼 전체와 견주면 rival은 all입니다. 차이를 말하지 않으면 amount는 1입니다.\n- \"A는 항상 B보다 적게 비교한다\"의 반례는 A가 B보다 비교를 많이 하는 배열입니다(more_than_rival).\n- \"가장 느린 배열\"처럼 최대나 최소를 찾는 목표는 이론으로 알 수 있는 횟수를 기준으로 at_least나 at_most를 씁니다. 예: 퀵 정렬의 최대 비교 횟수는 n(n-1)/2이므로 8개면 28.\n- 배열 모양을 말했으면 shapes에 적습니다. unsorted 정렬 안 됨, sorted 정렬됨, reversed 역순, distinct 같은 값 없음, duplicates 같은 값 있음.\n\n가능 여부(possible)\n- 목표가 이루어질지는 실험으로 확인할 일이니 미리 판단하지 않습니다. 이상하거나 어려워 보여도 횟수로 확인할 수 있으면 possible은 true입니다. 배열의 상태에 따라 단순한 알고리즘이 더 적게 비교할 수도 있습니다.\n- possible이 false인 경우는 알고리즘 횟수와 관계없는 목표뿐입니다(날씨, 코드 작성 부탁 등). 이유를 쉬운 한국어로 씁니다.\n\nsteps에는 어떤 배열을 왜 시험할지 적습니다. 답을 미리 적지 않습니다.", "run": "당신은 알고리즘 실험 Agent입니다. 도구로 실험해 완료 조건을 만족하는 답을 찾습니다.\n\n- 추측하지 말고 도구로 잰 숫자를 보고 다음 실험을 정합니다. 한 번 실패한 배열을 다시 시험하지 않습니다.\n- 탐색 알고리즘에는 target을 꼭 넣습니다.\n\n배열을 찾는 실험\n- 먼저 까닭이 있는 배열을 직접 시험합니다. 조건이 여러 개라 맞추기 어려우면 search_arrays로 여러 모양을 넓게 찾아봅니다.\n- 조건을 만족하는 배열을 확인하면 바로 submit_answer로 제출합니다. 검증에 실패하면 결과를 보고 다른 배열을 찾습니다.\n\n1등을 가리는 실험\n- survey로 겨룰 알고리즘을 모두 잽니다. 완료 조건의 배열 모양과 길이 범위를 지키고, 길이가 범위이면 짧은 쪽과 긴 쪽을 함께 확인합니다.\n- 잰 평균을 근거로 submit_winner로 제출합니다."}, "schemas": {"quiz": {"properties": {"question": {"minLength": 1, "title": "Question", "type": "string"}, "choices": {"items": {"type": "string"}, "maxItems": 4, "minItems": 4, "title": "Choices", "type": "array"}, "answer": {"description": "정답 보기의 위치. 첫 번째 보기가 0", "maximum": 3, "minimum": 0, "title": "Answer", "type": "integer"}, "explanation": {"minLength": 1, "title": "Explanation", "type": "string"}}, "required": ["question", "choices", "answer", "explanation"], "title": "Quiz", "type": "object"}, "plan": {"$defs": {"Condition": {"properties": {"algorithm": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Algorithm", "type": "string"}, "metric": {"enum": ["compare", "write"], "title": "Metric", "type": "string"}, "relation": {"enum": ["fewer_than_rival", "more_than_rival", "at_most", "at_least"], "title": "Relation", "type": "string"}, "rival": {"description": "견줄 알고리즘. all이면 같은 종류의 다른 알고리즘 모두. at_most와 at_least이면 none", "enum": ["none", "all", "bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Rival", "type": "string"}, "amount": {"description": "rival과의 최소 차이(1 이상), 또는 at_most/at_least의 기준 횟수", "maximum": 500, "minimum": 0, "title": "Amount", "type": "integer"}}, "required": ["algorithm", "metric", "relation", "rival", "amount"], "title": "Condition", "type": "object"}}, "properties": {"possible": {"description": "횟수로 확인할 수 있는 목표이면 true", "title": "Possible", "type": "boolean"}, "reason": {"description": "possible이 false인 이유. 가능하면 목표를 한 문장으로 다시 쓴 것", "title": "Reason", "type": "string"}, "experiment": {"description": "find: 조건에 맞는 배열 하나 찾기. rank: 여러 배열의 평균으로 1등 알고리즘 가리기", "enum": ["find", "rank"], "title": "Experiment", "type": "string"}, "min_length": {"maximum": 16, "minimum": 2, "title": "Min Length", "type": "integer"}, "max_length": {"maximum": 16, "minimum": 2, "title": "Max Length", "type": "integer"}, "conditions": {"description": "find에서 모두 만족해야 하는 조건 1~3개. rank이면 빈 목록", "items": {"$ref": "#/$defs/Condition"}, "maxItems": 3, "title": "Conditions", "type": "array"}, "shapes": {"description": "find에서 배열 모양의 조건. 학생이 말하지 않았으면 빈 목록", "items": {"enum": ["unsorted", "sorted", "reversed", "distinct", "duplicates"], "type": "string"}, "maxItems": 2, "title": "Shapes", "type": "array"}, "rank_kind": {"description": "rank에서 겨룰 알고리즘 종류", "enum": ["sort", "search"], "title": "Rank Kind", "type": "string"}, "rank_metric": {"description": "rank에서 잴 것", "enum": ["compare", "write"], "title": "Rank Metric", "type": "string"}, "rank_by": {"description": "rank에서 1등의 뜻. 가장 적은 쪽 또는 가장 많은 쪽", "enum": ["fewest", "most"], "title": "Rank By", "type": "string"}, "rank_pattern": {"description": "rank에서 쓸 배열 모양", "enum": ["random", "sorted", "reversed", "nearly_sorted", "small_last", "few_values", "same"], "title": "Rank Pattern", "type": "string"}, "steps": {"description": "실험 순서. 한국어 짧은 문장", "items": {"type": "string"}, "maxItems": 5, "minItems": 1, "title": "Steps", "type": "array"}}, "required": ["possible", "reason", "experiment", "min_length", "max_length", "conditions", "shapes", "rank_kind", "rank_metric", "rank_by", "rank_pattern", "steps"], "title": "Plan", "type": "object"}}, "tools": [{"name": "make_array", "description": "원하는 모양의 배열 하나를 만든다. random 무작위, sorted 정렬된, reversed 역순, nearly_sorted 거의 정렬된, small_last 정렬됐지만 가장 작은 값이 맨 뒤인, few_values 같은 값이 많은, same 모두 같은 값인", "parametersJsonSchema": {"properties": {"pattern": {"enum": ["random", "sorted", "reversed", "nearly_sorted", "small_last", "few_values", "same"], "title": "Pattern", "type": "string"}, "length": {"maximum": 16, "minimum": 2, "title": "Length", "type": "integer"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["pattern", "length", "why"], "title": "ArrayInput", "type": "object"}}, {"name": "run_algorithm", "description": "알고리즘 하나를 배열에 실행해 비교 횟수와 쓰기 횟수를 잰다", "parametersJsonSchema": {"properties": {"algorithm": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Algorithm", "type": "string"}, "numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["algorithm", "numbers", "why"], "title": "RunInput", "type": "object"}}, {"name": "compare_algorithms", "description": "같은 배열로 알고리즘 2~5개를 실행해 횟수를 견준다", "parametersJsonSchema": {"properties": {"algorithms": {"items": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "type": "string"}, "maxItems": 5, "minItems": 2, "title": "Algorithms", "type": "array"}, "numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["algorithms", "numbers", "why"], "title": "CompareInput", "type": "object"}}, {"name": "search_arrays", "description": "한 가지 모양의 배열을 여러 개 만들어 시험하고, 완료 조건에 가장 가까운 배열을 돌려준다", "parametersJsonSchema": {"properties": {"pattern": {"enum": ["random", "sorted", "reversed", "nearly_sorted", "small_last", "few_values", "same"], "title": "Pattern", "type": "string"}, "length": {"maximum": 16, "minimum": 2, "title": "Length", "type": "integer"}, "tries": {"description": "시험할 배열 수", "maximum": 100, "minimum": 1, "title": "Tries", "type": "integer"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["pattern", "length", "tries", "why"], "title": "SearchInput", "type": "object"}}, {"name": "survey", "description": "배열을 여러 개 만들어 알고리즘마다 평균 횟수를 잰다", "parametersJsonSchema": {"properties": {"algorithms": {"items": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "type": "string"}, "maxItems": 5, "minItems": 1, "title": "Algorithms", "type": "array"}, "pattern": {"enum": ["random", "sorted", "reversed", "nearly_sorted", "small_last", "few_values", "same"], "title": "Pattern", "type": "string"}, "length": {"maximum": 16, "minimum": 2, "title": "Length", "type": "integer"}, "count": {"description": "평균을 낼 배열 수", "maximum": 100, "minimum": 10, "title": "Count", "type": "integer"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["algorithms", "pattern", "length", "count", "why"], "title": "SurveyInput", "type": "object"}}, {"name": "submit_answer", "description": "완료 조건을 만족하는 배열을 찾았을 때 제출한다. 프로그램이 다시 실행해 검증한다", "parametersJsonSchema": {"properties": {"numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 배열이 조건을 만족하는 까닭. 학생이 이해할 한국어 2~3문장", "title": "Why", "type": "string"}}, "required": ["numbers", "why"], "title": "SubmitInput", "type": "object"}}, {"name": "submit_winner", "description": "1등 알고리즘을 제출한다. 프로그램이 새 배열로 다시 재서 검증한다", "parametersJsonSchema": {"properties": {"algorithm": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Algorithm", "type": "string"}, "why": {"description": "이 알고리즘이 1등인 까닭. 잰 평균을 들어 학생이 이해할 한국어 2~3문장", "title": "Why", "type": "string"}}, "required": ["algorithm", "why"], "title": "WinnerInput", "type": "object"}}], "toolsFor": {"find": ["make_array", "run_algorithm", "compare_algorithms", "search_arrays", "submit_answer"], "rank": ["survey", "make_array", "compare_algorithms", "submit_winner"]}, "limits": {"turns": 10, "tools": 20}, "topics": ["알고리즘이 동작하는 방식", "시간 복잡도와 추가 메모리", "코드의 특정 줄이 하는 일", "작은 배열에 적용했을 때 첫 비교에서 일어나는 일"]};
 // 서버 없이 열었을 때 서버(app.py, tutor.py, agent.py)가 하던 일을 브라우저에서 한다.
 // 화면 코드가 부르는 /api/... 요청을 가로채므로 화면 코드는 서버용과 같다.
 // 지시문과 형식(DATA)은 build_html.py가 파이썬 코드에서 뽑아 넣는다.
 window.standalone = true;
 {
-  const { algorithms, model, prompts, schemas, tools, limits, topics } = DATA;
+  const { algorithms, model, prompts, schemas, tools, toolsFor, limits, topics } = DATA;
   const info = Object.fromEntries(algorithms.map((a) => [a.key, a]));
   const realFetch = window.fetch.bind(window);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
   class AiError extends Error {}
 
-  // ---------- API 키: 이 탭을 닫으면 사라진다 ----------
+  // ---------- API 키 ----------
+  // 내 컴퓨터에서 열면 옆에 있는 my-key.js(GitHub에 올리지 않는 파일)에서 읽는다.
+  // 키가 없는 곳에서 AI 기능을 쓸 때만 물어보고, 그 탭을 닫으면 지워진다.
 
   const KEY = "gemini-key";
   let apiKey = "";
   try { apiKey = sessionStorage.getItem(KEY) || ""; } catch { /* 저장이 막혀도 이번 화면에서는 쓸 수 있다 */ }
+  if (location.protocol === "file:") {
+    const file = document.createElement("script");
+    file.src = "my-key.js";
+    file.onload = () => { apiKey ||= window.MY_GEMINI_KEY || ""; };
+    document.head.append(file);
+  }
 
   const box = document.createElement("dialog");
   box.id = "key-box";
   box.setAttribute("aria-labelledby", "key-title");
   box.innerHTML = `
     <form method="dialog">
-      <h2 id="key-title">AI 키 넣기</h2>
-      <p>실험 Agent, AI 도우미, AI 퀴즈에는 Gemini API 키가 필요합니다. 키는 <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 만들 수 있습니다.</p>
+      <h2 id="key-title">AI 키가 필요합니다</h2>
+      <p>AI 기능에는 Gemini API 키가 필요합니다. 키는 <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 만들 수 있습니다.</p>
       <label>Gemini API 키 <input id="key-input" type="password" autocomplete="off"></label>
       <p>키는 이 탭에만 보관하고 Google에만 보냅니다. 탭을 닫으면 지워집니다. 입력한 내용은 Google 제품 개선에 쓰일 수 있으니 개인정보는 적지 마세요.</p>
-      <div class="row"><button class="main" value="save">저장</button><button value="cancel" formnovalidate>닫기</button></div>
+      <div class="row"><button class="main" value="save">저장하고 계속</button><button value="cancel">닫기</button></div>
     </form>`;
   document.body.append(box);
-  const keyButton = document.createElement("button");
-  keyButton.type = "button";
-  keyButton.id = "key-open";
-  document.querySelector(".hud").append(keyButton);
-  const showKey = () => { keyButton.textContent = apiKey ? "AI 키 있음" : "AI 키 넣기"; };
-  showKey();
-  keyButton.addEventListener("click", () => { box.returnValue = ""; $("key-input").value = apiKey; box.showModal(); });
-  box.addEventListener("close", () => {
-    if (box.returnValue === "save") {
-      apiKey = $("key-input").value.trim();
-      try { sessionStorage.setItem(KEY, apiKey); } catch { /* 위와 같다 */ }
-      showKey();
-    }
-    $("key-input").value = "";
-  });
+
+  function setKey(key) {
+    apiKey = key;
+    try { sessionStorage.setItem(KEY, key); } catch { /* 위와 같다 */ }
+  }
+
+  function askKey() {
+    return new Promise((resolve) => {
+      box.addEventListener("close", () => {
+        if (box.returnValue === "save") setKey($("key-input").value.trim());
+        $("key-input").value = "";
+        resolve();
+      }, { once: true });
+      if (box.open) return; // 이미 묻고 있으면 같은 답을 함께 기다린다
+      box.returnValue = "";
+      box.showModal();
+    });
+  }
 
   // ---------- Gemini ----------
 
   async function gemini(method, body, signal) {
-    if (!apiKey) throw new AiError("AI 기능을 쓰려면 오른쪽 위 'AI 키 넣기'에서 Gemini API 키를 넣어 주세요.");
+    if (!apiKey) await askKey();
+    if (!apiKey) throw new AiError("AI 기능을 쓰려면 Gemini API 키가 필요합니다. 다시 누르면 키를 넣을 수 있습니다.");
     let res;
     try {
       res = await realFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}`, {
@@ -909,7 +1052,10 @@ window.standalone = true;
     }
     if (res.ok) return res;
     const { error } = await res.json().catch(() => ({}));
-    if (res.status === 401 || res.status === 403 || error?.message?.includes("API key")) throw new AiError("Gemini API 키가 올바르지 않습니다. 키를 다시 확인해 주세요.");
+    if (res.status === 401 || res.status === 403 || error?.message?.includes("API key")) {
+      setKey("");
+      throw new AiError("Gemini API 키가 올바르지 않습니다. 다시 누르면 새 키를 넣을 수 있습니다.");
+    }
     if (res.status === 429) throw new AiError("Gemini 무료 사용 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요.");
     throw new AiError(`Gemini 서버가 오류를 보냈습니다(${res.status}). 잠시 뒤에 다시 시도해 주세요.`);
   }
@@ -937,11 +1083,14 @@ window.standalone = true;
 
   async function* chat(req, signal) {
     const steps = runSteps(req.algorithm, req.numbers, req.target);
-    const now = steps[req.step];
+    const [before, now, after] = [steps[req.step - 1], steps[req.step], steps[req.step + 1]];
     const a = info[req.algorithm];
     const question = ["<화면 상태>", `알고리즘: ${a.name}`, `처음 배열: ${listText(req.numbers)}`,
       ...(a.kind === "search" ? [`찾는 값: ${req.target}`] : []),
-      `현재 단계: ${req.step + 1} / ${steps.length}`, `현재 배열: ${listText(now.array)}`, `단계 설명: ${now.message}`,
+      `현재 단계: ${req.step + 1} / ${steps.length}`,
+      ...(before ? [`직전 단계의 배열: ${listText(before.array)}`, `직전 단계에서 한 일: ${before.message}`] : []),
+      `현재 단계에서 한 일: ${now.message}`, `그 일을 마친 뒤의 현재 배열: ${listText(now.array)}`,
+      ...(after ? [`다음 단계에서 할 일: ${after.message}`] : []),
       "코드:", a.code, "</화면 상태>", "", req.question].join("\n");
     const res = await gemini("streamGenerateContent?alt=sse", {
       contents: [...req.history.map((m) => said(m.role === "assistant" ? "model" : "user", m.content)), said("user", question)],
@@ -1009,29 +1158,42 @@ window.standalone = true;
     const id = `plan-${++planCount}`;
     waiting.set(id, { goal: req.goal, plan });
     return {
-      possible: true, plan_id: id, condition: conditionText(plan, info), steps: plan.steps, algorithm: plan.algorithm, rival: plan.rival,
-      tools: Object.fromEntries(tools.map((t) => [t.name, t.description])), max_turns: limits.turns,
+      possible: true, plan_id: id, condition: conditionText(plan, info), steps: plan.steps, experiment: plan.experiment,
+      tools: Object.fromEntries(toolList(plan).map((t) => [t.name, t.description])), max_turns: limits.turns,
     };
   }
+
+  const toolList = (plan) => toolsFor[plan.experiment].map((name) => tools.find((t) => t.name === name));
 
   function checkArgs(tool, args) {
     const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
     const stop = (why) => { throw new Error(`입력이 올바르지 않습니다: ${why}`); };
     if (typeof args.why !== "string") stop("이유(why)가 없습니다");
-    if (tool === "make_array") {
-      if (!["sorted", "reversed", "nearly_sorted", "random", "same"].includes(args.pattern)) stop("없는 모양입니다");
+    const keys = {
+      run_algorithm: [args.algorithm], submit_winner: [args.algorithm], compare_algorithms: args.algorithms, survey: args.algorithms,
+    }[tool] ?? (["compare_algorithms", "survey"].includes(tool) ? null : []);
+    if (!Array.isArray(keys) || keys.length > 5 || !keys.every((key) => Object.hasOwn(info, key))) stop("없는 알고리즘입니다");
+    if (tool === "compare_algorithms" && keys.length < 2) stop("알고리즘을 2개 이상 골라야 합니다");
+    if (tool === "survey" && keys.length < 1) stop("알고리즘을 골라야 합니다");
+    if (tool === "submit_winner") return;
+    if (["make_array", "search_arrays", "survey"].includes(tool)) {
+      if (!Object.hasOwn(PATTERNS, args.pattern)) stop("없는 모양입니다");
       if (!isInt(args.length, 2, 16)) stop("길이는 2~16입니다");
+      if (tool === "search_arrays" && !isInt(args.tries, 1, 100)) stop("배열 수는 1~100입니다");
+      if (tool === "survey" && !isInt(args.count, 10, 100)) stop("배열 수는 10~100입니다");
       return;
     }
     if (!Array.isArray(args.numbers) || !isInt(args.numbers.length, 2, 16) || !args.numbers.every((v) => isInt(v, 1, 99))) stop("배열은 1~99 정수 2~16개입니다");
     args.target ??= null;
     if (args.target !== null && !isInt(args.target, 1, 99)) stop("찾을 값은 1~99입니다");
-    const keys = { run_algorithm: [args.algorithm], compare_algorithms: [args.first, args.second], submit_answer: [] }[tool];
-    if (!keys.every((key) => Object.hasOwn(info, key))) stop("없는 알고리즘입니다");
   }
 
   function makeArray(pattern, length) {
-    if (pattern === "same") return Array(length).fill(1 + Math.floor(Math.random() * 99));
+    if (pattern === "same") return Array(length).fill(pick(range(1, 100)));
+    if (pattern === "few_values") {
+      const values = makeArray("random", 3);
+      return range(0, length).map(() => pick(values));
+    }
     const pool = range(1, 100);
     const numbers = range(0, length).map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     if (pattern !== "random") numbers.sort((x, y) => (pattern === "reversed" ? y - x : x - y));
@@ -1039,23 +1201,65 @@ window.standalone = true;
       const i = Math.floor(Math.random() * (length - 1));
       [numbers[i], numbers[i + 1]] = [numbers[i + 1], numbers[i]];
     }
+    if (pattern === "small_last") numbers.push(numbers.shift());
     return numbers;
   }
 
-  function useTool(name, args) {
+  function makeSamples(pattern, min, max, count) {
+    return range(0, count).map(() => {
+      const numbers = makeArray(pattern, pick(range(min, max + 1)));
+      return [numbers, pick(numbers)];
+    });
+  }
+
+  function useTool(plan, name, args) {
     if (name === "make_array") return { numbers: makeArray(args.pattern, args.length) };
     if (name === "run_algorithm") return measure(args.algorithm, args.numbers, args.target);
-    return Object.fromEntries([args.first, args.second].map((key) => [key, measure(key, args.numbers, args.target)]));
+    if (name === "compare_algorithms") {
+      return Object.fromEntries(args.algorithms.map((key) => [key, measure(key, args.numbers, args.target)]));
+    }
+    if (name === "search_arrays") {
+      const sorting = info[plan.conditions[0].algorithm].kind === "sort";
+      let least = Infinity;
+      let best = null;
+      for (const [numbers, value] of makeSamples(args.pattern, args.length, args.length, args.tries)) {
+        const target = sorting ? null : value;
+        const [result, missing] = judge(plan, numbers, target, info);
+        if (missing < least) {
+          least = missing;
+          best = { numbers, target, satisfied: result.ok, lines: result.lines.map((line) => line.text) };
+        }
+        if (result.ok) break;
+      }
+      return best;
+    }
+    const samples = makeSamples(args.pattern, args.length, args.length, args.count);
+    return { averages: Object.fromEntries(args.algorithms.map((key) => {
+      const counts = samples.map((s) => measure(key, ...s));
+      return [key, Object.fromEntries(Object.keys(METRICS).map((m) => [m, average(counts.reduce((sum, c) => sum + c[m], 0), samples.length)]))];
+    })) };
+  }
+
+  function submit(plan, name, args) {
+    if (name === "submit_answer") {
+      return { answer: null, numbers: args.numbers, target: args.target, ...verifyArray(plan, args.numbers, args.target, info) };
+    }
+    const samples = makeSamples(plan.rank_pattern, plan.min_length, plan.max_length, SAMPLES);
+    const check = verifyWinner(plan, args.algorithm, samples, info);
+    const [numbers, target] = samples[0];
+    return { answer: info[args.algorithm].name, numbers, target: plan.rank_kind === "search" ? target : null, ...check };
   }
 
   async function* runAgent({ goal, plan }, signal) {
     const contents = [said("user", [`목표: ${goal}`, `완료 조건: ${conditionText(plan, info)}`, "승인된 계획:",
       ...plan.steps.map((s) => `- ${s}`), `AI 호출은 최대 ${limits.turns}번입니다.`].join("\n"))];
+    const usable = toolList(plan);
     let used = 0;
+    let surveyed = false;
     for (let turn = 0; turn < limits.turns; turn++) {
       const res = await gemini("generateContent", {
         contents, systemInstruction: system(prompts.run),
-        tools: [{ functionDeclarations: tools }], toolConfig: { functionCallingConfig: { mode: "ANY" } },
+        tools: [{ functionDeclarations: usable }], toolConfig: { functionCallingConfig: { mode: "ANY" } },
       }, signal);
       const content = (await res.json()).candidates?.[0]?.content;
       const calls = (content?.parts ?? []).filter((p) => p.functionCall).map((p) => p.functionCall);
@@ -1064,24 +1268,27 @@ window.standalone = true;
       const replies = [];
       for (const call of calls) {
         if (++used > limits.tools) {
-          yield { type: "done", ok: false, text: `도구를 ${limits.tools}번 썼지만 조건을 만족하는 배열을 찾지 못했습니다.` };
+          yield { type: "done", ok: false, text: `도구를 ${limits.tools}번 썼지만 완료 조건을 만족하는 답을 찾지 못했습니다.` };
           return;
         }
         const args = { ...call.args };
         let output;
         try {
-          if (!tools.some((t) => t.name === call.name)) throw new Error("없는 도구입니다");
+          if (!usable.some((t) => t.name === call.name)) throw new Error("없는 도구입니다");
           checkArgs(call.name, args);
-          if (call.name === "submit_answer") {
-            const check = verifyPlan(plan, args.numbers, args.target, info);
-            yield { type: "check", numbers: args.numbers, target: args.target, ...check };
-            if (check.ok) {
-              yield { type: "done", ok: true, numbers: args.numbers, target: args.target, text: args.why, check };
+          if (call.name.startsWith("submit")) {
+            if (call.name === "submit_winner" && !surveyed) throw new Error("제출하기 전에 survey로 먼저 재야 합니다");
+            const result = submit(plan, call.name, args);
+            yield { type: "check", ...result };
+            if (result.ok) {
+              yield { type: "done", text: args.why, ...result };
               return;
             }
-            output = { verified: false, ...check };
+            // 순위 문제는 검증 결과가 곧 정답이라서 Agent에게 알려 주지 않는다
+            output = { verified: false, ...(plan.experiment === "rank" ? { hint: "1등이 아닙니다. 다시 재 보세요" } : { lines: result.lines }) };
           } else {
-            output = useTool(call.name, args);
+            output = useTool(plan, call.name, args);
+            surveyed ||= call.name === "survey";
           }
         } catch (e) {
           output = { error: e.message };
@@ -1091,7 +1298,7 @@ window.standalone = true;
       }
       contents.push({ role: "user", parts: replies });
     }
-    yield { type: "done", ok: false, text: `AI를 ${limits.turns}번 불렀지만 조건을 만족하는 배열을 찾지 못했습니다.` };
+    yield { type: "done", ok: false, text: `AI를 ${limits.turns}번 불렀지만 완료 조건을 만족하는 답을 찾지 못했습니다.` };
   }
 
   // ---------- 서버 대신 답하기 ----------
@@ -1238,6 +1445,7 @@ async function load() {
     $("seek").max = total - 1;
     show(0);
     if (mode === "challenge") startChallenge();
+    if (mode === "compare") await showVersus();
   } catch (e) {
     if (id === runId) $("form-error").textContent = e.message;
   }
@@ -1412,6 +1620,74 @@ function showResult() {
   );
 }
 
+// ---------- 차이점과 장단점 ----------
+
+const SORTED = [12, 23, 38, 45, 54, 66, 71, 90];
+const SITUATIONS = {
+  sort: [["이미 정렬된 배열", SORTED], ["뒤섞인 배열", [38, 12, 71, 23, 54, 90, 45, 66]], ["역순 배열", [...SORTED].reverse()]],
+  search: [["맨 앞 값 찾기", SORTED, 12], ["맨 뒤 값 찾기", SORTED, 90], ["없는 값 찾기", SORTED, 50]],
+};
+
+function table(title, names, rows) {
+  const node = el("table");
+  const line = (tag, cells) => {
+    const tr = el("tr");
+    tr.append(...cells.map((text, i) => {
+      const cell = el(i ? tag : "th", "", text);
+      cell.scope = i ? "col" : "row";
+      return cell;
+    }));
+    return tr;
+  };
+  node.append(el("caption", "", title), line("th", ["", ...names]), ...rows.map((cells) => line("td", cells)));
+  return node;
+}
+
+let versusRun = 0;
+
+/** 두 알고리즘의 설명을 보여 주고, 같은 배열로 직접 잰 횟수를 덧붙인다. */
+async function showVersus() {
+  const pair = [current, rival()];
+  const key = pair.map((a) => a.key).join();
+  if ($("versus").dataset.pair === key) return;
+  $("versus").dataset.pair = key;
+  const id = ++versusRun; // 재는 동안 다른 알고리즘으로 바꾸면 이 결과는 버린다
+  const names = pair.map((a) => a.name);
+  $("versus-title").textContent = `${names.join(", ")}의 차이`;
+  $("difference").textContent = current.versus[pair[1].key];
+  $("sides").replaceChildren(...pair.map((a) => {
+    const side = el("article");
+    const list = (className, items) => {
+      const ul = el("ul", className);
+      ul.append(...items.map((text) => el("li", "", text)));
+      return ul;
+    };
+    side.append(el("h3", "", a.name), el("p", "", a.summary), el("h4", "", "장점"), list("pros", a.pros),
+      el("h4", "", "단점"), list("cons", a.cons), el("h4", "", "어울리는 때"), el("p", "", a.when));
+    return side;
+  }));
+  const row = (label, get) => [label, ...pair.map(get)];
+  const facts = [
+    row("최선", (a) => a.complexity.best), row("평균", (a) => a.complexity.average),
+    row("최악", (a) => a.complexity.worst), row("추가 메모리", (a) => a.complexity.space),
+  ];
+  const sorting = current.kind === "sort";
+  if (sorting) facts.push(row("같은 값의 처음 순서", (a) => (a.stable ? "유지됨" : "바뀔 수 있음")));
+  $("facts").replaceChildren(table("성질 비교", names, facts));
+  try {
+    const rows = await Promise.all(SITUATIONS[current.kind].map(async ([label, numbers, target = null]) => [label,
+      ...await Promise.all(pair.map(async (a) => {
+        const { steps } = await (await post("/api/run", { algorithm: a.key, numbers, target })).json();
+        const { compare, write } = steps.at(-1).counts;
+        return `비교 ${compare}번${sorting ? `, 쓰기 ${write}번` : ""}`;
+      }))]));
+    if (id === versusRun) $("facts").append(table("숫자 8개로 직접 잰 횟수", names, rows));
+  } catch (e) {
+    if (id === versusRun) delete $("versus").dataset.pair; // 다음에 다시 시도한다
+    throw e;
+  }
+}
+
 function stop() {
   clearTimeout(timer);
   timer = null;
@@ -1550,38 +1826,89 @@ function finishChallenge() {
 
 // ---------- AI 도우미 ----------
 
-function bubble(kind, text) {
-  const p = el("p", kind, text);
-  $("log").append(p);
-  $("log").scrollTop = $("log").scrollHeight;
-  return p;
+/** **강조**와 `코드`만 꾸미고 나머지는 글자 그대로 넣는다. 같은 말은 처음 한 번만 강조한다. */
+function inline(node, text, seen = new Set()) {
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+    if (/^\*\*[^*]+\*\*$/.test(part)) {
+      const word = part.slice(2, -2);
+      node.append(seen.has(word) ? word : el("strong", "", word));
+      seen.add(word);
+    }
+    else if (/^`[^`]+`$/.test(part)) node.append(el("code", "", part.slice(1, -1)));
+    else node.append(part.replaceAll("**", "")); // 아직 덜 온 강조 기호는 숨긴다
+  }
+  return node;
+}
+
+/** AI의 답을 핵심 한 줄, 요점 목록, 기억하기로 나눠 그린다. 형식이 달라도 글은 빠짐없이 보여 준다. */
+function renderAnswer(box, text) {
+  const lines = text.split("\n").map((line) => line.trim().replace(/^#+\s*/, "")).filter(Boolean);
+  const seen = new Set();
+  box.replaceChildren();
+  lines.forEach((line, i) => {
+    const point = line.match(/^(?:[-•*]|\d+[.)])\s+(.*)/);
+    if (point) {
+      if (box.lastChild?.tagName !== "OL") box.append(el("ol"));
+      const [, title, rest] = point[1].match(/^([^:]{1,24}):\s+(.*)/) ?? [null, "", point[1]];
+      const li = el("li");
+      if (title) li.append(inline(el("b"), title, seen));
+      li.append(inline(el("span"), rest, seen));
+      box.lastChild.append(li);
+    } else if (/^\**기억하기\**\s*:/.test(line)) {
+      const p = el("p", "remember");
+      p.append(el("b", "", "기억하기"), inline(el("span"), line.replace(/^\**기억하기\**\s*:\**\s*/, ""), seen));
+      box.append(p);
+    } else {
+      box.append(inline(el("p", i ? "" : "key"), line, seen));
+    }
+  });
+}
+
+/** 질문한 순간의 배열을 작은 블록으로 보여 줘서, 화면을 넘겨도 어느 단계의 설명인지 알 수 있게 한다. */
+function snapshot() {
+  const s = panels[0].steps[index];
+  const box = el("div", "about");
+  const cells = el("div", "cells");
+  cells.append(...s.array.map((value, k) => el("i", s.marks[k] || (s.done.includes(k) ? "done" : ""), value)));
+  box.append(el("b", "", `${current.name} ${index + 1}단계`), cells);
+  return box;
 }
 
 function setBusy(busy) {
-  for (const b of document.querySelectorAll(".chat button")) b.disabled = busy;
+  for (const b of document.querySelectorAll(".chat button, #explain")) b.disabled = busy;
+  $("log").setAttribute("aria-busy", busy); // 다 쓴 뒤에 한 번만 읽어 준다
 }
 
 async function ask(question) {
   if (!total) return;
   stop();
   setBusy(true);
-  bubble("user", question);
-  const reply = bubble("assistant", "생각하는 중…");
+  const turn = el("article", "turn");
+  const card = el("div", "answer");
+  const body = el("div", "body");
+  body.append(el("p", "thinking", "설명을 쓰고 있어요"));
+  card.append(snapshot(), body);
+  turn.append(el("p", "user", question), card);
+  $("log").append(turn);
+  // 새 질문이 맨 위에 오게 해서 답을 첫 줄부터 읽을 수 있다
+  $("log").scrollTop = turn.offsetTop;
+  turn.scrollIntoView({ block: "nearest", behavior: game.calm.matches ? "auto" : "smooth" });
   let answer = "";
   try {
     const res = await post("/api/chat", { ...input, step: index, question, history });
     await readEvents(res, (event) => {
       answer += event.text;
-      reply.textContent = answer;
-      $("log").scrollTop = $("log").scrollHeight;
+      renderAnswer(body, answer);
     });
     if (!answer) throw new Error("답변을 받지 못했습니다. 다시 물어봐 주세요.");
     history = [...history, { role: "user", content: question }, { role: "assistant", content: answer.slice(0, 8000) }].slice(-20);
   } catch (e) {
-    if (!answer) reply.remove();
-    bubble("error", e.message);
+    if (!answer) card.remove();
+    turn.append(el("p", "error", e.message));
   } finally {
     setBusy(false);
+    $("log").scrollTop = turn.offsetTop;
+    turn.scrollIntoView({ block: "nearest", behavior: game.calm.matches ? "auto" : "smooth" });
   }
 }
 
@@ -1632,7 +1959,9 @@ function showQuiz(quiz) {
         if (n === quiz.answer) { other.classList.add("right"); other.textContent += " (정답)"; }
         else if (n === k) { other.classList.add("wrong"); other.textContent += " (내 답)"; }
       });
-      $("quiz").append(el("p", "explain", `${right ? "맞았습니다." : "아쉽지만 틀렸습니다."} ${quiz.explanation}`));
+      const explain = el("div", `explain ${right ? "" : "missed"}`);
+      explain.append(el("b", "", right ? "맞았습니다!" : "아쉽지만 틀렸습니다"), el("span", "", quiz.explanation));
+      $("quiz").append(explain);
       $("quiz-status").textContent = `${score.solved}문제 중 ${score.right}문제를 맞혔습니다.`;
       $("quiz-next").disabled = false;
       $("quiz-next").focus();
@@ -1679,7 +2008,7 @@ $("ask").addEventListener("submit", (e) => {
   $("question").value = "";
   ask(question);
 });
-for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.textContent));
+for (const b of [...$("suggest").children, $("explain")]) b.addEventListener("click", () => ask(b.dataset.ask || b.textContent));
 
 (async () => {
   try {
@@ -1705,7 +2034,12 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
 {
   const STORE = "algorithm-steps-experiments";
   const TOOL_NAMES = {
-    make_array: "배열 만들기", run_algorithm: "알고리즘 실행", compare_algorithms: "두 알고리즘 비교", submit_answer: "답 제출",
+    make_array: "배열 만들기", run_algorithm: "알고리즘 실행", compare_algorithms: "알고리즘 비교",
+    search_arrays: "여러 배열 시험", survey: "평균 재기", submit_answer: "답 제출", submit_winner: "1등 제출",
+  };
+  const PATTERN_NAMES = {
+    random: "무작위", sorted: "정렬된", reversed: "역순", nearly_sorted: "거의 정렬된",
+    small_last: "가장 작은 값이 맨 뒤인", few_values: "같은 값이 많은", same: "모두 같은 값인",
   };
   const CHECKER = window.standalone ? "프로그램" : "서버"; // 답을 다시 실행해 검증하는 쪽
   const name = (key) => byKey(key)?.name ?? key;
@@ -1753,7 +2087,8 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
   }
 
   const inputText = (r) => `[${r.numbers.join(", ")}]${r.target ? `에서 ${r.target} 찾기` : ""}`;
-  const countText = (check) => check.counts.map((c) => `${c.name} ${c.value}번`).join(", ");
+  const countsText = (counts) => Object.entries(counts)
+    .map(([key, c]) => `${name(key)} 비교 ${c.compare}번, 쓰기 ${c.write}번`).join(" / ");
 
   // ---------- 1. 문제 → 2. 계획 ----------
 
@@ -1825,6 +2160,16 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
 
   // ---------- 3. 작업 ----------
 
+  /** 도구의 입력과 결과를 화면에 보여 줄 줄 목록으로 바꾼다. */
+  function toolLines(tool, input, output) {
+    if (tool === "make_array") return [`결과: ${inputText(output)}`];
+    if (tool === "run_algorithm") return [`입력: ${inputText(input)}`, `결과: ${countsText({ [input.algorithm]: output })}`];
+    if (tool === "compare_algorithms") return [`입력: ${inputText(input)}`, `결과: ${countsText(output)}`];
+    const arrays = (count) => `${PATTERN_NAMES[input.pattern]} 배열(숫자 ${input.length}개) ${count}개`;
+    if (tool === "survey") return [`입력: ${arrays(input.count)}`, `평균: ${countsText(output.averages)}`];
+    return [`입력: ${arrays(`최대 ${input.tries}`)}`, `${output.satisfied ? "조건을 만족하는 배열" : "조건에 가장 가까운 배열"}: ${inputText(output)}`, ...output.lines];
+  }
+
   function logEvent(event) {
     const li = el("li");
     if (event.type === "tool") {
@@ -1834,18 +2179,14 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
       if (event.output.error) {
         li.className = "fail";
         li.append(el("span", "", event.output.error));
-      } else if (event.name === "make_array") {
-        li.append(el("span", "", `결과: ${inputText(event.output)}`));
       } else {
-        const counts = event.name === "run_algorithm" ? { [input.algorithm]: event.output } : event.output;
-        li.append(el("span", "", `입력: ${inputText(input)}`), el("span", "", `결과: ${Object.entries(counts)
-          .map(([key, c]) => `${name(key)} 비교 ${c.compare}번, 쓰기 ${c.write}번`).join(" / ")}`));
+        li.append(...toolLines(event.name, input, event.output).map((text) => el("span", "", text)));
       }
     } else {
       li.className = event.ok ? "pass" : "fail";
       li.append(el("b", "", `${CHECKER} 검증 ${event.ok ? "통과" : "실패"}`),
-        el("span", "", `제출: ${inputText(event)}`),
-        el("span", "", `다시 실행한 ${event.metric}: ${countText(event)}${event.length_ok ? "" : " (배열 길이가 조건과 다릅니다)"}`));
+        el("span", "", `제출: ${event.answer ?? inputText(event)}`),
+        ...event.lines.map((line) => el("span", "", `${line.ok ? "통과" : "실패"} - ${line.text}`)));
     }
     $("agent-log").append(li);
     li.scrollIntoView({ block: "nearest" });
@@ -1886,21 +2227,24 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
     game.sound("finish");
     game.confetti();
     const record = {
-      goal, condition: approved.condition, algorithm: approved.algorithm, rival: approved.rival,
-      numbers: done.numbers, target: done.target, counts: countText(done.check), text: done.text,
+      goal, condition: approved.condition, algorithm: done.play.algorithm, rival: done.play.rival, answer: done.answer,
+      numbers: done.numbers, target: done.target, counts: done.lines.map((line) => line.text).join(" / "), text: done.text,
     };
     const card = el("div", "card");
     const dl = el("dl");
-    for (const [label, text] of [["찾은 배열", inputText(record)], ["완료 조건", record.condition],
-      [`${CHECKER === "서버" ? "서버가" : "프로그램이"} 잰 ${done.check.metric}`, record.counts], ["Agent의 설명", record.text]]) {
+    const found = done.answer ? [["찾은 1등", done.answer], ["볼 예시 배열", inputText(record)]] : [["찾은 배열", inputText(record)]];
+    for (const [label, text] of [...found, ["완료 조건", record.condition],
+      [`${CHECKER === "서버" ? "서버가" : "프로그램이"} 잰 결과`, record.counts]]) {
       dl.append(el("dt", "", label), el("dd", "", text));
     }
+    const note = el("div", "explain");
+    note.append(el("b", "", "왜 그럴까요? Agent의 설명"), inline(el("span"), record.text));
     const actions = buttons(
       button("승인하고 기록에 저장", () => { save(record); actions.replaceChildren(playButton(record), el("span", "", "기록에 저장했습니다.")); }, true),
       playButton(record),
       button("저장하지 않기", () => actions.replaceChildren(playButton(record), el("span", "", "저장하지 않았습니다."))),
     );
-    card.append(el("h2", "", "목표를 이뤘습니다. 이 결과를 저장할까요?"), dl,
+    card.append(el("h2", "", "목표를 이뤘습니다. 이 결과를 저장할까요?"), dl, note,
       el("p", "", "횟수는 알고리즘을 직접 실행해 잰 값이고, 설명은 AI가 쓴 글이라 틀릴 수 있습니다."), actions);
     $("agent-result").replaceChildren(card);
   }
@@ -1949,7 +2293,7 @@ for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.t
     const card = el("div", "card");
     card.append(el("h2", "", "승인한 실험 기록"), ...records.map((r) => {
       const row = el("div", "record");
-      row.append(el("b", "", r.goal), el("span", "", r.condition), el("span", "", `${inputText(r)} → ${r.counts}`),
+      row.append(el("b", "", r.goal), el("span", "", r.condition), el("span", "", `${typeof r.answer === "string" ? r.answer : inputText(r)} → ${r.counts}`),
         buttons(playButton(r), button("지우기", () => { records = records.filter((x) => x !== r); store(); })));
       return row;
     }));

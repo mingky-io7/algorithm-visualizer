@@ -3,51 +3,63 @@
 // 지시문과 형식(DATA)은 build_html.py가 파이썬 코드에서 뽑아 넣는다.
 window.standalone = true;
 {
-  const { algorithms, model, prompts, schemas, tools, limits, topics } = DATA;
+  const { algorithms, model, prompts, schemas, tools, toolsFor, limits, topics } = DATA;
   const info = Object.fromEntries(algorithms.map((a) => [a.key, a]));
   const realFetch = window.fetch.bind(window);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
   class AiError extends Error {}
 
-  // ---------- API 키: 이 탭을 닫으면 사라진다 ----------
+  // ---------- API 키 ----------
+  // 내 컴퓨터에서 열면 옆에 있는 my-key.js(GitHub에 올리지 않는 파일)에서 읽는다.
+  // 키가 없는 곳에서 AI 기능을 쓸 때만 물어보고, 그 탭을 닫으면 지워진다.
 
   const KEY = "gemini-key";
   let apiKey = "";
   try { apiKey = sessionStorage.getItem(KEY) || ""; } catch { /* 저장이 막혀도 이번 화면에서는 쓸 수 있다 */ }
+  if (location.protocol === "file:") {
+    const file = document.createElement("script");
+    file.src = "my-key.js";
+    file.onload = () => { apiKey ||= window.MY_GEMINI_KEY || ""; };
+    document.head.append(file);
+  }
 
   const box = document.createElement("dialog");
   box.id = "key-box";
   box.setAttribute("aria-labelledby", "key-title");
   box.innerHTML = `
     <form method="dialog">
-      <h2 id="key-title">AI 키 넣기</h2>
-      <p>실험 Agent, AI 도우미, AI 퀴즈에는 Gemini API 키가 필요합니다. 키는 <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 만들 수 있습니다.</p>
+      <h2 id="key-title">AI 키가 필요합니다</h2>
+      <p>AI 기능에는 Gemini API 키가 필요합니다. 키는 <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 만들 수 있습니다.</p>
       <label>Gemini API 키 <input id="key-input" type="password" autocomplete="off"></label>
       <p>키는 이 탭에만 보관하고 Google에만 보냅니다. 탭을 닫으면 지워집니다. 입력한 내용은 Google 제품 개선에 쓰일 수 있으니 개인정보는 적지 마세요.</p>
-      <div class="row"><button class="main" value="save">저장</button><button value="cancel" formnovalidate>닫기</button></div>
+      <div class="row"><button class="main" value="save">저장하고 계속</button><button value="cancel">닫기</button></div>
     </form>`;
   document.body.append(box);
-  const keyButton = document.createElement("button");
-  keyButton.type = "button";
-  keyButton.id = "key-open";
-  document.querySelector(".hud").append(keyButton);
-  const showKey = () => { keyButton.textContent = apiKey ? "AI 키 있음" : "AI 키 넣기"; };
-  showKey();
-  keyButton.addEventListener("click", () => { box.returnValue = ""; $("key-input").value = apiKey; box.showModal(); });
-  box.addEventListener("close", () => {
-    if (box.returnValue === "save") {
-      apiKey = $("key-input").value.trim();
-      try { sessionStorage.setItem(KEY, apiKey); } catch { /* 위와 같다 */ }
-      showKey();
-    }
-    $("key-input").value = "";
-  });
+
+  function setKey(key) {
+    apiKey = key;
+    try { sessionStorage.setItem(KEY, key); } catch { /* 위와 같다 */ }
+  }
+
+  function askKey() {
+    return new Promise((resolve) => {
+      box.addEventListener("close", () => {
+        if (box.returnValue === "save") setKey($("key-input").value.trim());
+        $("key-input").value = "";
+        resolve();
+      }, { once: true });
+      if (box.open) return; // 이미 묻고 있으면 같은 답을 함께 기다린다
+      box.returnValue = "";
+      box.showModal();
+    });
+  }
 
   // ---------- Gemini ----------
 
   async function gemini(method, body, signal) {
-    if (!apiKey) throw new AiError("AI 기능을 쓰려면 오른쪽 위 'AI 키 넣기'에서 Gemini API 키를 넣어 주세요.");
+    if (!apiKey) await askKey();
+    if (!apiKey) throw new AiError("AI 기능을 쓰려면 Gemini API 키가 필요합니다. 다시 누르면 키를 넣을 수 있습니다.");
     let res;
     try {
       res = await realFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}`, {
@@ -59,7 +71,10 @@ window.standalone = true;
     }
     if (res.ok) return res;
     const { error } = await res.json().catch(() => ({}));
-    if (res.status === 401 || res.status === 403 || error?.message?.includes("API key")) throw new AiError("Gemini API 키가 올바르지 않습니다. 키를 다시 확인해 주세요.");
+    if (res.status === 401 || res.status === 403 || error?.message?.includes("API key")) {
+      setKey("");
+      throw new AiError("Gemini API 키가 올바르지 않습니다. 다시 누르면 새 키를 넣을 수 있습니다.");
+    }
     if (res.status === 429) throw new AiError("Gemini 무료 사용 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요.");
     throw new AiError(`Gemini 서버가 오류를 보냈습니다(${res.status}). 잠시 뒤에 다시 시도해 주세요.`);
   }
@@ -87,11 +102,14 @@ window.standalone = true;
 
   async function* chat(req, signal) {
     const steps = runSteps(req.algorithm, req.numbers, req.target);
-    const now = steps[req.step];
+    const [before, now, after] = [steps[req.step - 1], steps[req.step], steps[req.step + 1]];
     const a = info[req.algorithm];
     const question = ["<화면 상태>", `알고리즘: ${a.name}`, `처음 배열: ${listText(req.numbers)}`,
       ...(a.kind === "search" ? [`찾는 값: ${req.target}`] : []),
-      `현재 단계: ${req.step + 1} / ${steps.length}`, `현재 배열: ${listText(now.array)}`, `단계 설명: ${now.message}`,
+      `현재 단계: ${req.step + 1} / ${steps.length}`,
+      ...(before ? [`직전 단계의 배열: ${listText(before.array)}`, `직전 단계에서 한 일: ${before.message}`] : []),
+      `현재 단계에서 한 일: ${now.message}`, `그 일을 마친 뒤의 현재 배열: ${listText(now.array)}`,
+      ...(after ? [`다음 단계에서 할 일: ${after.message}`] : []),
       "코드:", a.code, "</화면 상태>", "", req.question].join("\n");
     const res = await gemini("streamGenerateContent?alt=sse", {
       contents: [...req.history.map((m) => said(m.role === "assistant" ? "model" : "user", m.content)), said("user", question)],
@@ -159,29 +177,42 @@ window.standalone = true;
     const id = `plan-${++planCount}`;
     waiting.set(id, { goal: req.goal, plan });
     return {
-      possible: true, plan_id: id, condition: conditionText(plan, info), steps: plan.steps, algorithm: plan.algorithm, rival: plan.rival,
-      tools: Object.fromEntries(tools.map((t) => [t.name, t.description])), max_turns: limits.turns,
+      possible: true, plan_id: id, condition: conditionText(plan, info), steps: plan.steps, experiment: plan.experiment,
+      tools: Object.fromEntries(toolList(plan).map((t) => [t.name, t.description])), max_turns: limits.turns,
     };
   }
+
+  const toolList = (plan) => toolsFor[plan.experiment].map((name) => tools.find((t) => t.name === name));
 
   function checkArgs(tool, args) {
     const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
     const stop = (why) => { throw new Error(`입력이 올바르지 않습니다: ${why}`); };
     if (typeof args.why !== "string") stop("이유(why)가 없습니다");
-    if (tool === "make_array") {
-      if (!["sorted", "reversed", "nearly_sorted", "random", "same"].includes(args.pattern)) stop("없는 모양입니다");
+    const keys = {
+      run_algorithm: [args.algorithm], submit_winner: [args.algorithm], compare_algorithms: args.algorithms, survey: args.algorithms,
+    }[tool] ?? (["compare_algorithms", "survey"].includes(tool) ? null : []);
+    if (!Array.isArray(keys) || keys.length > 5 || !keys.every((key) => Object.hasOwn(info, key))) stop("없는 알고리즘입니다");
+    if (tool === "compare_algorithms" && keys.length < 2) stop("알고리즘을 2개 이상 골라야 합니다");
+    if (tool === "survey" && keys.length < 1) stop("알고리즘을 골라야 합니다");
+    if (tool === "submit_winner") return;
+    if (["make_array", "search_arrays", "survey"].includes(tool)) {
+      if (!Object.hasOwn(PATTERNS, args.pattern)) stop("없는 모양입니다");
       if (!isInt(args.length, 2, 16)) stop("길이는 2~16입니다");
+      if (tool === "search_arrays" && !isInt(args.tries, 1, 100)) stop("배열 수는 1~100입니다");
+      if (tool === "survey" && !isInt(args.count, 10, 100)) stop("배열 수는 10~100입니다");
       return;
     }
     if (!Array.isArray(args.numbers) || !isInt(args.numbers.length, 2, 16) || !args.numbers.every((v) => isInt(v, 1, 99))) stop("배열은 1~99 정수 2~16개입니다");
     args.target ??= null;
     if (args.target !== null && !isInt(args.target, 1, 99)) stop("찾을 값은 1~99입니다");
-    const keys = { run_algorithm: [args.algorithm], compare_algorithms: [args.first, args.second], submit_answer: [] }[tool];
-    if (!keys.every((key) => Object.hasOwn(info, key))) stop("없는 알고리즘입니다");
   }
 
   function makeArray(pattern, length) {
-    if (pattern === "same") return Array(length).fill(1 + Math.floor(Math.random() * 99));
+    if (pattern === "same") return Array(length).fill(pick(range(1, 100)));
+    if (pattern === "few_values") {
+      const values = makeArray("random", 3);
+      return range(0, length).map(() => pick(values));
+    }
     const pool = range(1, 100);
     const numbers = range(0, length).map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     if (pattern !== "random") numbers.sort((x, y) => (pattern === "reversed" ? y - x : x - y));
@@ -189,23 +220,65 @@ window.standalone = true;
       const i = Math.floor(Math.random() * (length - 1));
       [numbers[i], numbers[i + 1]] = [numbers[i + 1], numbers[i]];
     }
+    if (pattern === "small_last") numbers.push(numbers.shift());
     return numbers;
   }
 
-  function useTool(name, args) {
+  function makeSamples(pattern, min, max, count) {
+    return range(0, count).map(() => {
+      const numbers = makeArray(pattern, pick(range(min, max + 1)));
+      return [numbers, pick(numbers)];
+    });
+  }
+
+  function useTool(plan, name, args) {
     if (name === "make_array") return { numbers: makeArray(args.pattern, args.length) };
     if (name === "run_algorithm") return measure(args.algorithm, args.numbers, args.target);
-    return Object.fromEntries([args.first, args.second].map((key) => [key, measure(key, args.numbers, args.target)]));
+    if (name === "compare_algorithms") {
+      return Object.fromEntries(args.algorithms.map((key) => [key, measure(key, args.numbers, args.target)]));
+    }
+    if (name === "search_arrays") {
+      const sorting = info[plan.conditions[0].algorithm].kind === "sort";
+      let least = Infinity;
+      let best = null;
+      for (const [numbers, value] of makeSamples(args.pattern, args.length, args.length, args.tries)) {
+        const target = sorting ? null : value;
+        const [result, missing] = judge(plan, numbers, target, info);
+        if (missing < least) {
+          least = missing;
+          best = { numbers, target, satisfied: result.ok, lines: result.lines.map((line) => line.text) };
+        }
+        if (result.ok) break;
+      }
+      return best;
+    }
+    const samples = makeSamples(args.pattern, args.length, args.length, args.count);
+    return { averages: Object.fromEntries(args.algorithms.map((key) => {
+      const counts = samples.map((s) => measure(key, ...s));
+      return [key, Object.fromEntries(Object.keys(METRICS).map((m) => [m, average(counts.reduce((sum, c) => sum + c[m], 0), samples.length)]))];
+    })) };
+  }
+
+  function submit(plan, name, args) {
+    if (name === "submit_answer") {
+      return { answer: null, numbers: args.numbers, target: args.target, ...verifyArray(plan, args.numbers, args.target, info) };
+    }
+    const samples = makeSamples(plan.rank_pattern, plan.min_length, plan.max_length, SAMPLES);
+    const check = verifyWinner(plan, args.algorithm, samples, info);
+    const [numbers, target] = samples[0];
+    return { answer: info[args.algorithm].name, numbers, target: plan.rank_kind === "search" ? target : null, ...check };
   }
 
   async function* runAgent({ goal, plan }, signal) {
     const contents = [said("user", [`목표: ${goal}`, `완료 조건: ${conditionText(plan, info)}`, "승인된 계획:",
       ...plan.steps.map((s) => `- ${s}`), `AI 호출은 최대 ${limits.turns}번입니다.`].join("\n"))];
+    const usable = toolList(plan);
     let used = 0;
+    let surveyed = false;
     for (let turn = 0; turn < limits.turns; turn++) {
       const res = await gemini("generateContent", {
         contents, systemInstruction: system(prompts.run),
-        tools: [{ functionDeclarations: tools }], toolConfig: { functionCallingConfig: { mode: "ANY" } },
+        tools: [{ functionDeclarations: usable }], toolConfig: { functionCallingConfig: { mode: "ANY" } },
       }, signal);
       const content = (await res.json()).candidates?.[0]?.content;
       const calls = (content?.parts ?? []).filter((p) => p.functionCall).map((p) => p.functionCall);
@@ -214,24 +287,27 @@ window.standalone = true;
       const replies = [];
       for (const call of calls) {
         if (++used > limits.tools) {
-          yield { type: "done", ok: false, text: `도구를 ${limits.tools}번 썼지만 조건을 만족하는 배열을 찾지 못했습니다.` };
+          yield { type: "done", ok: false, text: `도구를 ${limits.tools}번 썼지만 완료 조건을 만족하는 답을 찾지 못했습니다.` };
           return;
         }
         const args = { ...call.args };
         let output;
         try {
-          if (!tools.some((t) => t.name === call.name)) throw new Error("없는 도구입니다");
+          if (!usable.some((t) => t.name === call.name)) throw new Error("없는 도구입니다");
           checkArgs(call.name, args);
-          if (call.name === "submit_answer") {
-            const check = verifyPlan(plan, args.numbers, args.target, info);
-            yield { type: "check", numbers: args.numbers, target: args.target, ...check };
-            if (check.ok) {
-              yield { type: "done", ok: true, numbers: args.numbers, target: args.target, text: args.why, check };
+          if (call.name.startsWith("submit")) {
+            if (call.name === "submit_winner" && !surveyed) throw new Error("제출하기 전에 survey로 먼저 재야 합니다");
+            const result = submit(plan, call.name, args);
+            yield { type: "check", ...result };
+            if (result.ok) {
+              yield { type: "done", text: args.why, ...result };
               return;
             }
-            output = { verified: false, ...check };
+            // 순위 문제는 검증 결과가 곧 정답이라서 Agent에게 알려 주지 않는다
+            output = { verified: false, ...(plan.experiment === "rank" ? { hint: "1등이 아닙니다. 다시 재 보세요" } : { lines: result.lines }) };
           } else {
-            output = useTool(call.name, args);
+            output = useTool(plan, call.name, args);
+            surveyed ||= call.name === "survey";
           }
         } catch (e) {
           output = { error: e.message };
@@ -241,7 +317,7 @@ window.standalone = true;
       }
       contents.push({ role: "user", parts: replies });
     }
-    yield { type: "done", ok: false, text: `AI를 ${limits.turns}번 불렀지만 조건을 만족하는 배열을 찾지 못했습니다.` };
+    yield { type: "done", ok: false, text: `AI를 ${limits.turns}번 불렀지만 완료 조건을 만족하는 답을 찾지 못했습니다.` };
   }
 
   // ---------- 서버 대신 답하기 ----------

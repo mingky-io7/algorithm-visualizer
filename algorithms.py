@@ -12,6 +12,8 @@
 """
 import re
 
+from notes import NOTES, versus
+
 # 숫자를 한국어로 읽을 때 받침이 있는 끝자리: 영/십, 일, 삼, 육, 칠, 팔
 FINAL_CONSONANT = "013678"
 
@@ -362,6 +364,8 @@ ALGORITHMS = {
                     "정렬된 배열의 가운데를 확인하고 절반씩 버립니다.",
                     "O(1)", "O(log n)", "O(log n)", "O(1)"),
 }
+for _key, _note in NOTES.items():
+    ALGORITHMS[_key].update(_note, versus=versus(_key))
 
 
 def run(key, numbers, target=None):

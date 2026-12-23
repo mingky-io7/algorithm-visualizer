@@ -82,6 +82,7 @@
       <button type="button" id="prev">이전</button>
       <button type="button" id="play" class="main">재생</button>
       <button type="button" id="next">다음</button>
+      <button type="button" id="explain" class="single" data-ask="지금 단계를 쉽게 설명해 줘">이 단계 AI 설명</button>
       <label>속도 <input id="speed" type="range" min="1" max="10" value="5"></label>
     </div>
     <label class="progress"><span id="count"></span>
@@ -95,14 +96,17 @@
       <li>문제 적기</li><li>계획 승인</li><li>Agent 작업</li><li>결과 검증</li>
     </ol>
     <form id="goal-form">
-      <label class="grow">어떤 배열을 찾아 줄까요?
+      <label class="grow">무엇을 실험해 볼까요?
         <input id="goal" maxlength="300" placeholder="예: 버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열" autocomplete="off" required>
       </label>
       <button type="submit" class="main">계획 세우기</button>
     </form>
     <div id="goal-examples">
       <button type="button">버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열을 찾아줘</button>
-      <button type="button">숫자 8개로 퀵 정렬이 가장 느려지는 배열을 찾아줘</button>
+      <button type="button">정렬되지 않았는데도 삽입 정렬이 모든 정렬 중 비교를 가장 적게 하는 배열을 찾아줘</button>
+      <button type="button">퀵 정렬이 선택 정렬보다 비교는 적은데 쓰기는 많은 배열을 찾아줘</button>
+      <button type="button">"병합 정렬은 항상 버블 정렬보다 비교를 적게 한다"가 틀린 예를 찾아줘</button>
+      <button type="button">무작위 배열에서는 평균적으로 어떤 정렬이 비교를 가장 적게 할까?</button>
       <button type="button">선형 탐색이 이진 탐색보다 빠른 경우를 찾아줘</button>
     </div>
     <p id="agent-status" role="status"></p>
@@ -113,6 +117,13 @@
   </section>
 
   <section id="result" aria-live="polite" hidden></section>
+
+  <section id="versus" aria-label="차이점과 장단점">
+    <h2 id="versus-title"></h2>
+    <p id="difference"></p>
+    <div id="sides"></div>
+    <div id="facts"></div>
+  </section>
 
   <section class="code single" aria-label="코드">
     <h2 id="name"></h2>
@@ -128,6 +139,7 @@
     <div id="suggest">
       <button type="button">지금 단계를 쉽게 설명해 줘</button>
       <button type="button">시간 복잡도가 왜 이렇게 돼?</button>
+      <button type="button">방금 설명을 더 쉽게 해 줘</button>
     </div>
     <form id="ask">
       <input id="question" maxlength="500" placeholder="궁금한 점을 적어 주세요" aria-label="질문" autocomplete="off" required>

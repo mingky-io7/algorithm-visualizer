@@ -2,7 +2,12 @@
 {
   const STORE = "algorithm-steps-experiments";
   const TOOL_NAMES = {
-    make_array: "배열 만들기", run_algorithm: "알고리즘 실행", compare_algorithms: "두 알고리즘 비교", submit_answer: "답 제출",
+    make_array: "배열 만들기", run_algorithm: "알고리즘 실행", compare_algorithms: "알고리즘 비교",
+    search_arrays: "여러 배열 시험", survey: "평균 재기", submit_answer: "답 제출", submit_winner: "1등 제출",
+  };
+  const PATTERN_NAMES = {
+    random: "무작위", sorted: "정렬된", reversed: "역순", nearly_sorted: "거의 정렬된",
+    small_last: "가장 작은 값이 맨 뒤인", few_values: "같은 값이 많은", same: "모두 같은 값인",
   };
   const CHECKER = window.standalone ? "프로그램" : "서버"; // 답을 다시 실행해 검증하는 쪽
   const name = (key) => byKey(key)?.name ?? key;
@@ -50,7 +55,8 @@
   }
 
   const inputText = (r) => `[${r.numbers.join(", ")}]${r.target ? `에서 ${r.target} 찾기` : ""}`;
-  const countText = (check) => check.counts.map((c) => `${c.name} ${c.value}번`).join(", ");
+  const countsText = (counts) => Object.entries(counts)
+    .map(([key, c]) => `${name(key)} 비교 ${c.compare}번, 쓰기 ${c.write}번`).join(" / ");
 
   // ---------- 1. 문제 → 2. 계획 ----------
 
@@ -122,6 +128,16 @@
 
   // ---------- 3. 작업 ----------
 
+  /** 도구의 입력과 결과를 화면에 보여 줄 줄 목록으로 바꾼다. */
+  function toolLines(tool, input, output) {
+    if (tool === "make_array") return [`결과: ${inputText(output)}`];
+    if (tool === "run_algorithm") return [`입력: ${inputText(input)}`, `결과: ${countsText({ [input.algorithm]: output })}`];
+    if (tool === "compare_algorithms") return [`입력: ${inputText(input)}`, `결과: ${countsText(output)}`];
+    const arrays = (count) => `${PATTERN_NAMES[input.pattern]} 배열(숫자 ${input.length}개) ${count}개`;
+    if (tool === "survey") return [`입력: ${arrays(input.count)}`, `평균: ${countsText(output.averages)}`];
+    return [`입력: ${arrays(`최대 ${input.tries}`)}`, `${output.satisfied ? "조건을 만족하는 배열" : "조건에 가장 가까운 배열"}: ${inputText(output)}`, ...output.lines];
+  }
+
   function logEvent(event) {
     const li = el("li");
     if (event.type === "tool") {
@@ -131,18 +147,14 @@
       if (event.output.error) {
         li.className = "fail";
         li.append(el("span", "", event.output.error));
-      } else if (event.name === "make_array") {
-        li.append(el("span", "", `결과: ${inputText(event.output)}`));
       } else {
-        const counts = event.name === "run_algorithm" ? { [input.algorithm]: event.output } : event.output;
-        li.append(el("span", "", `입력: ${inputText(input)}`), el("span", "", `결과: ${Object.entries(counts)
-          .map(([key, c]) => `${name(key)} 비교 ${c.compare}번, 쓰기 ${c.write}번`).join(" / ")}`));
+        li.append(...toolLines(event.name, input, event.output).map((text) => el("span", "", text)));
       }
     } else {
       li.className = event.ok ? "pass" : "fail";
       li.append(el("b", "", `${CHECKER} 검증 ${event.ok ? "통과" : "실패"}`),
-        el("span", "", `제출: ${inputText(event)}`),
-        el("span", "", `다시 실행한 ${event.metric}: ${countText(event)}${event.length_ok ? "" : " (배열 길이가 조건과 다릅니다)"}`));
+        el("span", "", `제출: ${event.answer ?? inputText(event)}`),
+        ...event.lines.map((line) => el("span", "", `${line.ok ? "통과" : "실패"} - ${line.text}`)));
     }
     $("agent-log").append(li);
     li.scrollIntoView({ block: "nearest" });
@@ -183,21 +195,24 @@
     game.sound("finish");
     game.confetti();
     const record = {
-      goal, condition: approved.condition, algorithm: approved.algorithm, rival: approved.rival,
-      numbers: done.numbers, target: done.target, counts: countText(done.check), text: done.text,
+      goal, condition: approved.condition, algorithm: done.play.algorithm, rival: done.play.rival, answer: done.answer,
+      numbers: done.numbers, target: done.target, counts: done.lines.map((line) => line.text).join(" / "), text: done.text,
     };
     const card = el("div", "card");
     const dl = el("dl");
-    for (const [label, text] of [["찾은 배열", inputText(record)], ["완료 조건", record.condition],
-      [`${CHECKER === "서버" ? "서버가" : "프로그램이"} 잰 ${done.check.metric}`, record.counts], ["Agent의 설명", record.text]]) {
+    const found = done.answer ? [["찾은 1등", done.answer], ["볼 예시 배열", inputText(record)]] : [["찾은 배열", inputText(record)]];
+    for (const [label, text] of [...found, ["완료 조건", record.condition],
+      [`${CHECKER === "서버" ? "서버가" : "프로그램이"} 잰 결과`, record.counts]]) {
       dl.append(el("dt", "", label), el("dd", "", text));
     }
+    const note = el("div", "explain");
+    note.append(el("b", "", "왜 그럴까요? Agent의 설명"), inline(el("span"), record.text));
     const actions = buttons(
       button("승인하고 기록에 저장", () => { save(record); actions.replaceChildren(playButton(record), el("span", "", "기록에 저장했습니다.")); }, true),
       playButton(record),
       button("저장하지 않기", () => actions.replaceChildren(playButton(record), el("span", "", "저장하지 않았습니다."))),
     );
-    card.append(el("h2", "", "목표를 이뤘습니다. 이 결과를 저장할까요?"), dl,
+    card.append(el("h2", "", "목표를 이뤘습니다. 이 결과를 저장할까요?"), dl, note,
       el("p", "", "횟수는 알고리즘을 직접 실행해 잰 값이고, 설명은 AI가 쓴 글이라 틀릴 수 있습니다."), actions);
     $("agent-result").replaceChildren(card);
   }
@@ -246,7 +261,7 @@
     const card = el("div", "card");
     card.append(el("h2", "", "승인한 실험 기록"), ...records.map((r) => {
       const row = el("div", "record");
-      row.append(el("b", "", r.goal), el("span", "", r.condition), el("span", "", `${inputText(r)} → ${r.counts}`),
+      row.append(el("b", "", r.goal), el("span", "", r.condition), el("span", "", `${typeof r.answer === "string" ? r.answer : inputText(r)} → ${r.counts}`),
         buttons(playButton(r), button("지우기", () => { records = records.filter((x) => x !== r); store(); })));
       return row;
     }));

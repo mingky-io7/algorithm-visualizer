@@ -97,6 +97,7 @@ async function load() {
     $("seek").max = total - 1;
     show(0);
     if (mode === "challenge") startChallenge();
+    if (mode === "compare") await showVersus();
   } catch (e) {
     if (id === runId) $("form-error").textContent = e.message;
   }
@@ -271,6 +272,74 @@ function showResult() {
   );
 }
 
+// ---------- 차이점과 장단점 ----------
+
+const SORTED = [12, 23, 38, 45, 54, 66, 71, 90];
+const SITUATIONS = {
+  sort: [["이미 정렬된 배열", SORTED], ["뒤섞인 배열", [38, 12, 71, 23, 54, 90, 45, 66]], ["역순 배열", [...SORTED].reverse()]],
+  search: [["맨 앞 값 찾기", SORTED, 12], ["맨 뒤 값 찾기", SORTED, 90], ["없는 값 찾기", SORTED, 50]],
+};
+
+function table(title, names, rows) {
+  const node = el("table");
+  const line = (tag, cells) => {
+    const tr = el("tr");
+    tr.append(...cells.map((text, i) => {
+      const cell = el(i ? tag : "th", "", text);
+      cell.scope = i ? "col" : "row";
+      return cell;
+    }));
+    return tr;
+  };
+  node.append(el("caption", "", title), line("th", ["", ...names]), ...rows.map((cells) => line("td", cells)));
+  return node;
+}
+
+let versusRun = 0;
+
+/** 두 알고리즘의 설명을 보여 주고, 같은 배열로 직접 잰 횟수를 덧붙인다. */
+async function showVersus() {
+  const pair = [current, rival()];
+  const key = pair.map((a) => a.key).join();
+  if ($("versus").dataset.pair === key) return;
+  $("versus").dataset.pair = key;
+  const id = ++versusRun; // 재는 동안 다른 알고리즘으로 바꾸면 이 결과는 버린다
+  const names = pair.map((a) => a.name);
+  $("versus-title").textContent = `${names.join(", ")}의 차이`;
+  $("difference").textContent = current.versus[pair[1].key];
+  $("sides").replaceChildren(...pair.map((a) => {
+    const side = el("article");
+    const list = (className, items) => {
+      const ul = el("ul", className);
+      ul.append(...items.map((text) => el("li", "", text)));
+      return ul;
+    };
+    side.append(el("h3", "", a.name), el("p", "", a.summary), el("h4", "", "장점"), list("pros", a.pros),
+      el("h4", "", "단점"), list("cons", a.cons), el("h4", "", "어울리는 때"), el("p", "", a.when));
+    return side;
+  }));
+  const row = (label, get) => [label, ...pair.map(get)];
+  const facts = [
+    row("최선", (a) => a.complexity.best), row("평균", (a) => a.complexity.average),
+    row("최악", (a) => a.complexity.worst), row("추가 메모리", (a) => a.complexity.space),
+  ];
+  const sorting = current.kind === "sort";
+  if (sorting) facts.push(row("같은 값의 처음 순서", (a) => (a.stable ? "유지됨" : "바뀔 수 있음")));
+  $("facts").replaceChildren(table("성질 비교", names, facts));
+  try {
+    const rows = await Promise.all(SITUATIONS[current.kind].map(async ([label, numbers, target = null]) => [label,
+      ...await Promise.all(pair.map(async (a) => {
+        const { steps } = await (await post("/api/run", { algorithm: a.key, numbers, target })).json();
+        const { compare, write } = steps.at(-1).counts;
+        return `비교 ${compare}번${sorting ? `, 쓰기 ${write}번` : ""}`;
+      }))]));
+    if (id === versusRun) $("facts").append(table("숫자 8개로 직접 잰 횟수", names, rows));
+  } catch (e) {
+    if (id === versusRun) delete $("versus").dataset.pair; // 다음에 다시 시도한다
+    throw e;
+  }
+}
+
 function stop() {
   clearTimeout(timer);
   timer = null;
@@ -409,38 +478,89 @@ function finishChallenge() {
 
 // ---------- AI 도우미 ----------
 
-function bubble(kind, text) {
-  const p = el("p", kind, text);
-  $("log").append(p);
-  $("log").scrollTop = $("log").scrollHeight;
-  return p;
+/** **강조**와 `코드`만 꾸미고 나머지는 글자 그대로 넣는다. 같은 말은 처음 한 번만 강조한다. */
+function inline(node, text, seen = new Set()) {
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+    if (/^\*\*[^*]+\*\*$/.test(part)) {
+      const word = part.slice(2, -2);
+      node.append(seen.has(word) ? word : el("strong", "", word));
+      seen.add(word);
+    }
+    else if (/^`[^`]+`$/.test(part)) node.append(el("code", "", part.slice(1, -1)));
+    else node.append(part.replaceAll("**", "")); // 아직 덜 온 강조 기호는 숨긴다
+  }
+  return node;
+}
+
+/** AI의 답을 핵심 한 줄, 요점 목록, 기억하기로 나눠 그린다. 형식이 달라도 글은 빠짐없이 보여 준다. */
+function renderAnswer(box, text) {
+  const lines = text.split("\n").map((line) => line.trim().replace(/^#+\s*/, "")).filter(Boolean);
+  const seen = new Set();
+  box.replaceChildren();
+  lines.forEach((line, i) => {
+    const point = line.match(/^(?:[-•*]|\d+[.)])\s+(.*)/);
+    if (point) {
+      if (box.lastChild?.tagName !== "OL") box.append(el("ol"));
+      const [, title, rest] = point[1].match(/^([^:]{1,24}):\s+(.*)/) ?? [null, "", point[1]];
+      const li = el("li");
+      if (title) li.append(inline(el("b"), title, seen));
+      li.append(inline(el("span"), rest, seen));
+      box.lastChild.append(li);
+    } else if (/^\**기억하기\**\s*:/.test(line)) {
+      const p = el("p", "remember");
+      p.append(el("b", "", "기억하기"), inline(el("span"), line.replace(/^\**기억하기\**\s*:\**\s*/, ""), seen));
+      box.append(p);
+    } else {
+      box.append(inline(el("p", i ? "" : "key"), line, seen));
+    }
+  });
+}
+
+/** 질문한 순간의 배열을 작은 블록으로 보여 줘서, 화면을 넘겨도 어느 단계의 설명인지 알 수 있게 한다. */
+function snapshot() {
+  const s = panels[0].steps[index];
+  const box = el("div", "about");
+  const cells = el("div", "cells");
+  cells.append(...s.array.map((value, k) => el("i", s.marks[k] || (s.done.includes(k) ? "done" : ""), value)));
+  box.append(el("b", "", `${current.name} ${index + 1}단계`), cells);
+  return box;
 }
 
 function setBusy(busy) {
-  for (const b of document.querySelectorAll(".chat button")) b.disabled = busy;
+  for (const b of document.querySelectorAll(".chat button, #explain")) b.disabled = busy;
+  $("log").setAttribute("aria-busy", busy); // 다 쓴 뒤에 한 번만 읽어 준다
 }
 
 async function ask(question) {
   if (!total) return;
   stop();
   setBusy(true);
-  bubble("user", question);
-  const reply = bubble("assistant", "생각하는 중…");
+  const turn = el("article", "turn");
+  const card = el("div", "answer");
+  const body = el("div", "body");
+  body.append(el("p", "thinking", "설명을 쓰고 있어요"));
+  card.append(snapshot(), body);
+  turn.append(el("p", "user", question), card);
+  $("log").append(turn);
+  // 새 질문이 맨 위에 오게 해서 답을 첫 줄부터 읽을 수 있다
+  $("log").scrollTop = turn.offsetTop;
+  turn.scrollIntoView({ block: "nearest", behavior: game.calm.matches ? "auto" : "smooth" });
   let answer = "";
   try {
     const res = await post("/api/chat", { ...input, step: index, question, history });
     await readEvents(res, (event) => {
       answer += event.text;
-      reply.textContent = answer;
-      $("log").scrollTop = $("log").scrollHeight;
+      renderAnswer(body, answer);
     });
     if (!answer) throw new Error("답변을 받지 못했습니다. 다시 물어봐 주세요.");
     history = [...history, { role: "user", content: question }, { role: "assistant", content: answer.slice(0, 8000) }].slice(-20);
   } catch (e) {
-    if (!answer) reply.remove();
-    bubble("error", e.message);
+    if (!answer) card.remove();
+    turn.append(el("p", "error", e.message));
   } finally {
     setBusy(false);
+    $("log").scrollTop = turn.offsetTop;
+    turn.scrollIntoView({ block: "nearest", behavior: game.calm.matches ? "auto" : "smooth" });
   }
 }
 
@@ -491,7 +611,9 @@ function showQuiz(quiz) {
         if (n === quiz.answer) { other.classList.add("right"); other.textContent += " (정답)"; }
         else if (n === k) { other.classList.add("wrong"); other.textContent += " (내 답)"; }
       });
-      $("quiz").append(el("p", "explain", `${right ? "맞았습니다." : "아쉽지만 틀렸습니다."} ${quiz.explanation}`));
+      const explain = el("div", `explain ${right ? "" : "missed"}`);
+      explain.append(el("b", "", right ? "맞았습니다!" : "아쉽지만 틀렸습니다"), el("span", "", quiz.explanation));
+      $("quiz").append(explain);
       $("quiz-status").textContent = `${score.solved}문제 중 ${score.right}문제를 맞혔습니다.`;
       $("quiz-next").disabled = false;
       $("quiz-next").focus();
@@ -538,7 +660,7 @@ $("ask").addEventListener("submit", (e) => {
   $("question").value = "";
   ask(question);
 });
-for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.textContent));
+for (const b of [...$("suggest").children, $("explain")]) b.addEventListener("click", () => ask(b.dataset.ask || b.textContent));
 
 (async () => {
   try {

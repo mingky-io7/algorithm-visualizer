@@ -210,7 +210,22 @@ function runSteps(key, numbers, target = null) {
 
 // ---------- 실험 Agent의 완료 조건 ----------
 
+const SAMPLES = 200;
+const TIE = 3;
 const METRICS = { compare: "비교 횟수", write: "쓰기 횟수" };
+const KINDS = { sort: "정렬", search: "탐색" };
+const SHAPES = {
+  unsorted: ["정렬되지 않은", (a) => a.some((v, i) => i && a[i - 1] > v)],
+  sorted: ["이미 정렬된", (a) => a.every((v, i) => !i || a[i - 1] <= v)],
+  reversed: ["역순인", (a) => a.every((v, i) => !i || a[i - 1] >= v)],
+  distinct: ["같은 값이 없는", (a) => new Set(a).size === a.length],
+  duplicates: ["같은 값이 있는", (a) => new Set(a).size < a.length],
+};
+const CONFLICTS = [["unsorted", "sorted"], ["sorted", "reversed"], ["distinct", "duplicates"]];
+const PATTERNS = {
+  random: "무작위", sorted: "정렬된", reversed: "역순", nearly_sorted: "거의 정렬된",
+  small_last: "정렬됐지만 가장 작은 값이 맨 뒤인", few_values: "같은 값이 많은", same: "모두 같은 값인",
+};
 
 /** 계획이 올바른지 검사하고, 고칠 것이 없으면 정리한 계획을 돌려준다. info는 { key: {name, kind} }. */
 function checkPlan(plan, info) {
@@ -218,41 +233,109 @@ function checkPlan(plan, info) {
   const stop = (why) => { throw new Error(why); };
   if (typeof plan?.possible !== "boolean" || typeof plan.reason !== "string") stop("형식이 다릅니다");
   if (!Array.isArray(plan.steps) || !isInt(plan.steps.length, 1, 5) || !plan.steps.every((s) => typeof s === "string")) stop("순서가 없습니다");
-  if (!Object.hasOwn(info, plan.algorithm) || !(plan.rival === "none" || Object.hasOwn(info, plan.rival))) stop("없는 알고리즘입니다");
-  if (!Object.hasOwn(METRICS, plan.metric)) stop("없는 측정값입니다");
-  if (!["fewer_than_rival", "more_than_rival", "at_most", "at_least"].includes(plan.relation)) stop("없는 관계입니다");
-  if (!isInt(plan.amount, 0, 500) || !isInt(plan.min_length, 2, 16) || !isInt(plan.max_length, 2, 16)) stop("숫자 범위가 다릅니다");
+  if (!isInt(plan.min_length, 2, 16) || !isInt(plan.max_length, 2, 16)) stop("숫자 범위가 다릅니다");
+  if (!["find", "rank"].includes(plan.experiment) || !Object.hasOwn(KINDS, plan.rank_kind) || !Object.hasOwn(METRICS, plan.rank_metric)
+    || !["fewest", "most"].includes(plan.rank_by) || !Object.hasOwn(PATTERNS, plan.rank_pattern)) stop("없는 실험입니다");
+  if (!Array.isArray(plan.shapes) || plan.shapes.length > 2 || !plan.shapes.every((s) => Object.hasOwn(SHAPES, s))) stop("없는 모양입니다");
+  if (!Array.isArray(plan.conditions) || plan.conditions.length > 3) stop("조건은 3개까지입니다");
+  const conditions = plan.conditions.map((c) => checkCondition(c, info, isInt, stop));
   if (!plan.possible) return plan;
-  const { kind } = info[plan.algorithm];
   if (plan.min_length > plan.max_length) stop("배열 길이 범위가 거꾸로입니다");
-  if (kind === "search" && plan.metric === "write") stop("탐색은 쓰기를 하지 않습니다");
-  if (!plan.relation.endsWith("rival")) return { ...plan, rival: "none" };
-  if (plan.rival === "none" || plan.rival === plan.algorithm || info[plan.rival].kind !== kind) stop("같은 종류의 다른 알고리즘과 견주어야 합니다");
-  if (plan.amount < 1) stop("차이는 1 이상이어야 합니다");
-  return plan;
+  if (plan.experiment === "rank") {
+    if (plan.rank_kind === "search" && plan.rank_metric === "write") stop("탐색은 쓰기를 하지 않습니다");
+    return { ...plan, conditions };
+  }
+  if (!conditions.length) stop("조건이 없습니다");
+  if (new Set(conditions.map((c) => info[c.algorithm].kind)).size > 1) stop("정렬 조건과 탐색 조건을 섞을 수 없습니다");
+  if (CONFLICTS.some((pair) => pair.every((s) => plan.shapes.includes(s)))) stop("함께 만족할 수 없는 모양입니다");
+  return { ...plan, conditions };
+}
+
+function checkCondition(c, info, isInt, stop) {
+  if (!Object.hasOwn(info, c?.algorithm) || !(["none", "all"].includes(c.rival) || Object.hasOwn(info, c.rival))) stop("없는 알고리즘입니다");
+  if (!Object.hasOwn(METRICS, c.metric)) stop("없는 측정값입니다");
+  if (!["fewer_than_rival", "more_than_rival", "at_most", "at_least"].includes(c.relation)) stop("없는 관계입니다");
+  if (!isInt(c.amount, 0, 500)) stop("숫자 범위가 다릅니다");
+  const { kind } = info[c.algorithm];
+  if (kind === "search" && c.metric === "write") stop("탐색은 쓰기를 하지 않습니다");
+  if (!c.relation.endsWith("rival")) return { ...c, rival: "none" };
+  if (c.rival !== "all" && (c.rival === c.algorithm || info[c.rival]?.kind !== kind)) stop("같은 종류의 다른 알고리즘과 견주어야 합니다");
+  if (c.amount < 1) stop("차이는 1 이상이어야 합니다");
+  return c;
+}
+
+const keysOf = (kind, info) => Object.keys(info).filter((key) => info[key].kind === kind);
+
+function rivalsOf(c, info) {
+  if (c.rival === "all") return keysOf(info[c.algorithm].kind, info).filter((key) => key !== c.algorithm);
+  return c.rival === "none" ? [] : [c.rival];
 }
 
 function conditionText(plan, info) {
   const length = plan.min_length === plan.max_length ? `숫자 ${plan.min_length}개` : `숫자 ${plan.min_length}~${plan.max_length}개`;
-  const start = `${length} 배열에서 ${info[plan.algorithm].name}의 ${METRICS[plan.metric]}가`;
-  if (plan.rival !== "none") {
-    return `${start} ${info[plan.rival].name}보다 ${plan.amount}번 이상 ${plan.relation === "fewer_than_rival" ? "적다" : "많다"}`;
+  if (plan.experiment === "rank") {
+    return `${PATTERNS[plan.rank_pattern]} 배열(${length})에서 평균 ${METRICS[plan.rank_metric]}가 가장 ${plan.rank_by === "fewest" ? "적은" : "많은"} `
+      + `${KINDS[plan.rank_kind]} 알고리즘을 맞힌다. 새 배열 ${SAMPLES}개로 다시 재서 확인하고, 1등과 ${TIE}% 이내면 공동 1등으로 본다`;
   }
-  return `${start} ${plan.amount}번 ${plan.relation === "at_most" ? "이하" : "이상"}이다`;
+  const texts = plan.conditions.map((c) => {
+    const start = `${info[c.algorithm].name}의 ${METRICS[c.metric]}가`;
+    if (c.rival === "none") return `${start} ${c.amount}번 ${c.relation === "at_most" ? "이하" : "이상"}이다`;
+    const rival = c.rival === "all" ? `다른 모든 ${KINDS[info[c.algorithm].kind]}` : info[c.rival].name;
+    return `${start} ${rival}보다 ${c.amount}번 이상 ${c.relation === "fewer_than_rival" ? "적다" : "많다"}`;
+  });
+  return `${plan.shapes.map((s) => `${SHAPES[s][0]} `).join("")}${length} 배열에서 ${texts.join(", 그리고 ")}`;
 }
 
 const measure = (key, numbers, target) => runSteps(key, numbers, target).at(-1).counts;
+const average = (total, count) => Math.floor((total * 20 + count) / (2 * count)) / 10;
 
-function verifyPlan(plan, numbers, target, info) {
-  const keys = plan.rival === "none" ? [plan.algorithm] : [plan.algorithm, plan.rival];
-  const [mine, other] = keys.map((key) => measure(key, numbers, target)[plan.metric]);
-  const ok = {
-    fewer_than_rival: other - mine >= plan.amount, more_than_rival: mine - other >= plan.amount,
-    at_most: mine <= plan.amount, at_least: mine >= plan.amount,
-  }[plan.relation];
-  const lengthOk = plan.min_length <= numbers.length && numbers.length <= plan.max_length;
-  return {
-    ok: ok && lengthOk, length_ok: lengthOk, metric: METRICS[plan.metric],
-    counts: keys.map((key, i) => ({ algorithm: key, name: info[key].name, value: [mine, other][i] })),
-  };
+/** 완료 조건을 검사한 결과와, 조건까지 모자란 정도(0이면 만족)를 돌려준다. */
+function judge(plan, numbers, target, info) {
+  const lines = [];
+  let missing = 0;
+  let play = null;
+  if (numbers.length < plan.min_length || numbers.length > plan.max_length) {
+    lines.push({ ok: false, text: `배열 길이가 ${numbers.length}개라서 조건과 다릅니다` });
+    missing += 1000;
+  }
+  for (const shape of plan.shapes) {
+    const [name, fits] = SHAPES[shape];
+    if (fits(numbers)) continue;
+    lines.push({ ok: false, text: `${name} 배열이어야 합니다` });
+    missing += 1000;
+  }
+  for (const c of plan.conditions) {
+    const rivals = rivalsOf(c, info);
+    const counts = [c.algorithm, ...rivals].map((key) => [key, measure(key, numbers, target)[c.metric]]);
+    const mine = counts[0][1];
+    let closest = "none";
+    let short = c.relation === "at_most" ? mine - c.amount : c.amount - mine;
+    if (rivals.length) {
+      const gaps = counts.slice(1).map(([, v]) => (c.relation === "fewer_than_rival" ? v - mine : mine - v));
+      const smallest = Math.min(...gaps);
+      closest = rivals[gaps.indexOf(smallest)];
+      short = c.amount - smallest;
+    }
+    play ??= { algorithm: c.algorithm, rival: closest };
+    missing += Math.max(0, short);
+    lines.push({ ok: short <= 0, text: `${METRICS[c.metric]}: ${counts.map(([key, v]) => `${info[key].name} ${v}번`).join(", ")}` });
+  }
+  return [{ ok: missing === 0, lines, play }, missing];
+}
+
+const verifyArray = (plan, numbers, target, info) => judge(plan, numbers, target, info)[0];
+
+/** samples는 [배열, 찾을 값] 목록. 직접 평균을 내어 winner가 1등(또는 공동 1등)인지 검사한다. */
+function verifyWinner(plan, winner, samples, info) {
+  const keys = keysOf(plan.rank_kind, info);
+  if (!keys.includes(winner)) throw new Error(`${KINDS[plan.rank_kind]} 알고리즘 중에서 골라야 합니다`);
+  const totals = Object.fromEntries(keys.map((key) => [key, samples.reduce((sum, s) => sum + measure(key, ...s)[plan.rank_metric], 0)]));
+  const fewest = plan.rank_by === "fewest";
+  const ranking = [...keys].sort((a, b) => (fewest ? totals[a] - totals[b] : totals[b] - totals[a]));
+  const best = totals[ranking[0]];
+  const mine = totals[winner];
+  const ok = fewest ? mine * 100 <= best * (100 + TIE) : mine * (100 + TIE) >= best * 100;
+  const text = `배열 ${samples.length}개의 평균 ${METRICS[plan.rank_metric]}: ${ranking
+    .map((key) => `${info[key].name} ${average(totals[key], samples.length).toFixed(1)}번`).join(", ")}`;
+  return { ok, lines: [{ ok, text }], play: { algorithm: winner, rival: ranking.find((key) => key !== winner) } };
 }
