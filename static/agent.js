@@ -4,6 +4,7 @@
   const TOOL_NAMES = {
     make_array: "배열 만들기", run_algorithm: "알고리즘 실행", compare_algorithms: "두 알고리즘 비교", submit_answer: "답 제출",
   };
+  const CHECKER = window.standalone ? "프로그램" : "서버"; // 답을 다시 실행해 검증하는 쪽
   const name = (key) => byKey(key)?.name ?? key;
   let goal = "";
   let plan = null; // 승인을 기다리는 계획
@@ -139,7 +140,7 @@
       }
     } else {
       li.className = event.ok ? "pass" : "fail";
-      li.append(el("b", "", event.ok ? "서버 검증 통과" : "서버 검증 실패"),
+      li.append(el("b", "", `${CHECKER} 검증 ${event.ok ? "통과" : "실패"}`),
         el("span", "", `제출: ${inputText(event)}`),
         el("span", "", `다시 실행한 ${event.metric}: ${countText(event)}${event.length_ok ? "" : " (배열 길이가 조건과 다릅니다)"}`));
     }
@@ -188,7 +189,7 @@
     const card = el("div", "card");
     const dl = el("dl");
     for (const [label, text] of [["찾은 배열", inputText(record)], ["완료 조건", record.condition],
-      [`서버가 잰 ${done.check.metric}`, record.counts], ["Agent의 설명", record.text]]) {
+      [`${CHECKER === "서버" ? "서버가" : "프로그램이"} 잰 ${done.check.metric}`, record.counts], ["Agent의 설명", record.text]]) {
       dl.append(el("dt", "", label), el("dd", "", text));
     }
     const actions = buttons(
@@ -197,7 +198,7 @@
       button("저장하지 않기", () => actions.replaceChildren(playButton(record), el("span", "", "저장하지 않았습니다."))),
     );
     card.append(el("h2", "", "목표를 이뤘습니다. 이 결과를 저장할까요?"), dl,
-      el("p", "", "횟수는 서버가 직접 잰 값이고, 설명은 AI가 쓴 글이라 틀릴 수 있습니다."), actions);
+      el("p", "", "횟수는 알고리즘을 직접 실행해 잰 값이고, 설명은 AI가 쓴 글이라 틀릴 수 있습니다."), actions);
     $("agent-result").replaceChildren(card);
   }
 

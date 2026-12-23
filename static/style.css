@@ -151,6 +151,8 @@ main[data-mode=agent] { grid-template-columns: minmax(0, 1fr); }
 
 dialog { width: min(560px, calc(100vw - 32px)); padding: 22px; border: 2px solid var(--edge); border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 8px 0 var(--edge); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
+#key-box form { display: grid; gap: 12px; }
+#key-box a { color: var(--blue); }
 #badge-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; padding: 0; list-style: none; }
 #badge-list li { display: grid; padding: 10px 14px; border: 2px dashed var(--ink); border-radius: 12px; font-size: 14px; }
 #badge-list b { font: 18px var(--toy); }

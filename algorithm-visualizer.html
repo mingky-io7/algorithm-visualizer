@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>알고리즘 한 걸음씩</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+/* 빛은 왼쪽 위에서 온다: 윗면은 밝고, 오른쪽 옆면은 어둡다. */
+:root {
+  color-scheme: light dark;
+  --bg: #fffaf0; --ink: #1c1a17; --soft: #f3ecdc; --hover: #fff3cf; --key: #fff; --edge: #1c1a17;
+  --stage: #ffd23f; --stage-deep: #e0a800; --board: #a86a1c; --board-ink: #fff;
+  --block: #fff3cf; --block-ink: #1c1a17; --focus-block: #2b2925; --focus-ink: #fff;
+  --now: #ffd23f; --red: #e23b2e; --blue: #2f62e8; --heart: #b3150a;
+  --error-bg: #fde4e1; --error: #8d1208; --right-bg: #dfe7fd;
+  --d: 13px;
+  --toy: Jua, Pretendard, "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1813; --ink: #f4f0e6; --soft: #2a2720; --hover: #3a352a; --key: #2f2b22; --edge: #000;
+    --stage: #453806; --stage-deep: #2a2203; --board: #7a4c12; --board-ink: #fff;
+    --block: #ffd23f; --block-ink: #1c1a17; --focus-block: #fff; --focus-ink: #1c1a17;
+    --now: #5b4a00; --red: #e8503f; --blue: #4673ee; --heart: #ff8a7a;
+    --error-bg: #4a1a15; --error: #ffc9c1; --right-bg: #22345f;
+  }
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; word-break: keep-all; background: var(--bg); color: var(--ink); font: 16px/1.6 Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+h1, h2, h3, p, dl, dd, ul { margin: 0; }
+h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.2; }
+h2 { font-size: 23px; }
+h1, h2, h3, button, .hud, .block span, .bar small, #prompt, .status { font-family: var(--toy); font-weight: 400; }
+h3 { font-size: 18px; }
+header { padding: 24px max(4vw, 16px) 16px; }
+.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.hud { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.hud b { font-size: 20px; font-weight: 400; }
+.xp { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.xp-track { width: 130px; height: 18px; padding: 3px; border-radius: 9px; background: var(--soft); box-shadow: inset 0 3px 0 rgb(0 0 0 / .18); }
+.xp-track i { display: block; height: 100%; border-radius: 6px; background: var(--red); transition: width .4s; }
+#modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 640px; margin-top: 16px; }
+#modes button { font-size: 19px; min-height: 50px; }
+nav { display: flex; gap: 8px; margin-top: 10px; padding: 4px 4px 10px; margin-inline: -4px; overflow-x: auto; }
+nav button { flex: none; }
+
+button, input, select { font: inherit; color: inherit; }
+button { font-family: var(--toy); }
+button { min-height: 44px; padding: 0 16px; border: 2px solid var(--edge); border-radius: 12px; background: var(--key); box-shadow: 0 5px 0 var(--edge); cursor: pointer; transition: transform .06s, box-shadow .06s; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:active:not(:disabled), :is(#modes, #tabs) [aria-pressed=true] { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
+button:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--red); color: #fff; }
+button.main:hover:not(:disabled) { background: color-mix(in srgb, var(--red), black 12%); }
+#modes [aria-pressed=true], #tabs [aria-pressed=true] { background: var(--blue); color: #fff; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+input:not([type=range]), select { width: 100%; min-height: 44px; padding: 0 12px; border: 2px solid var(--edge); border-radius: 12px; background: var(--key); box-shadow: inset 0 3px 0 rgb(0 0 0 / .12); }
+input[type=range] { accent-color: var(--red); min-height: 32px; }
+
+main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+main[data-mode=compare] { grid-template-columns: minmax(0, 1fr); }
+section { padding: 24px max(4vw, 16px); }
+main:not([data-mode=agent]) .agent, [data-mode=agent] :is(.stage, .single),
+main:not([data-mode=compare]) :is(.panel-name, .second), main:not([data-mode=challenge]) #challenge,
+[data-mode=compare] .single, [data-mode=challenge] :is(.chat, .quiz, .controls, .progress, .hint) { display: none; }
+.stage { background: linear-gradient(var(--stage) 60%, var(--stage-deep)); display: flex; flex-direction: column; gap: 14px; }
+.code { padding-left: 28px; }
+.chat, .quiz { border-top: 2px solid var(--ink); display: grid; gap: 12px; align-content: start; }
+.quiz { padding-left: 28px; }
+
+form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+form label { font-size: 14px; font-weight: 600; }
+.grow { flex: 1 1 240px; }
+#target-field { width: 90px; }
+#form-error { color: var(--error); font-weight: 600; }
+#form-error:empty { display: none; }
+
+#panels { display: grid; gap: 20px 40px; }
+[data-mode=compare] #panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panel { display: grid; gap: 8px; align-content: start; }
+.panel-name, .rival { min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.rival select { width: auto; flex: 1; }
+.bars { display: flex; align-items: flex-end; gap: clamp(1px, .6vw, 8px); height: 350px; padding: 0 var(--d) 0 8px; position: relative; isolation: isolate; }
+/* 바닥판: 앞면에 자리 번호와 역할을 적는다 */
+.bars::before, .bars::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; }
+.bars::before { bottom: 30px; height: var(--d); background: color-mix(in srgb, var(--board), white 30%); clip-path: polygon(var(--d) 0, 100% 0, calc(100% - var(--d)) 100%, 0 100%); }
+.bars::after { bottom: 0; height: 30px; right: var(--d); background: var(--board); border-radius: 0 0 6px 6px; box-shadow: 0 6px 0 color-mix(in srgb, var(--board), black 35%); }
+.bar { --c: var(--block); --n: var(--block-ink); flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; }
+.block { position: relative; margin-right: var(--d); background: var(--c); color: var(--n); transition: height .15s, transform .15s; }
+.block::before, .block::after { content: ""; position: absolute; }
+.block::before { left: 0; bottom: 100%; width: 100%; height: var(--d); background: color-mix(in srgb, var(--c), white 45%); transform: skewX(-45deg); transform-origin: left bottom; }
+.block::after { left: 100%; top: 0; width: var(--d); height: 100%; background: color-mix(in srgb, var(--c), black 32%); transform: skewY(-45deg); transform-origin: left top; }
+.block span { position: absolute; z-index: 1; inset: 4px 0 auto; font-size: clamp(14px, 1.9vw, 24px); line-height: 1.1; }
+.many .block span { font-size: clamp(13px, 1.2vw, 16px); }
+.low .block span { inset: auto 0 calc(100% + var(--d) + 2px); color: var(--ink); }
+.bar small { height: 30px; margin-right: var(--d); padding-top: 4px; font-size: 14px; line-height: 22px; color: var(--board-ink); white-space: nowrap; }
+.bar.out { opacity: .4; }
+.done { --c: var(--blue); --n: #fff; }
+.found { --c: var(--blue); --n: #fff; }
+.compare { --c: var(--focus-block); --n: var(--focus-ink); }
+.swap { --c: var(--red); --n: #fff; }
+.pivot { --c: #ff9a1f; --n: #1c1a17; }
+.pivot .block, .legend .pivot i { background: repeating-linear-gradient(45deg, #ff9a1f 0 9px, #ffb95e 9px 18px); }
+.compare .block, .found .block { transform: translateY(-12px); }
+.bar.done .block { animation: settle .25s; }
+@keyframes settle { 40% { transform: scaleY(.93); transform-origin: bottom; } }
+.counts { margin-top: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.message { min-height: 58px; font-size: 18px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0; list-style: none; font-size: 14px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { background: var(--c); border: 1px solid var(--edge); width: 18px; height: 18px; border-radius: 4px; }
+[data-kind=search] .sort-only, [data-kind=sort] .search-only { display: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls label { display: flex; align-items: center; gap: 8px; }
+#play { min-width: 96px; }
+
+#challenge { display: grid; gap: 12px; padding: 16px; border: 2px solid var(--edge); border-radius: 16px; background: var(--key); box-shadow: 0 6px 0 var(--edge); }
+.status { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; font-size: 19px; }
+#hearts { color: var(--heart); font-size: 26px; line-height: 1; letter-spacing: 3px; }
+#combo { color: var(--heart); }
+#left { margin-left: auto; font-size: 15px; }
+#prompt { min-height: 60px; font-size: 21px; line-height: 1.4; }
+#choices { display: flex; flex-wrap: wrap; gap: 10px; min-height: 56px; }
+#choices button { flex: 1 1 130px; min-height: 50px; font-size: 18px; }
+#choices button:disabled { opacity: 1; }
+#choices .right { background: var(--blue); color: #fff; }
+#choices .wrong { background: var(--error-bg); color: var(--error); text-decoration: line-through; }
+
+main[data-mode=agent] { grid-template-columns: minmax(0, 1fr); }
+.agent { display: grid; gap: 18px; background: linear-gradient(var(--stage) 60%, var(--stage-deep)); min-height: 70vh; align-content: start; }
+.agent > :is(div, ol):empty, #agent-status:empty { display: none; }
+#agent-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+#agent-steps li { padding: 8px 10px; border: 2px solid var(--edge); border-radius: 12px; background: var(--key); font-family: var(--toy); text-align: center; opacity: .55; }
+#agent-steps li::before { counter-increment: s; content: counter(s) ". "; }
+#agent-steps .now { background: var(--blue); color: #fff; opacity: 1; box-shadow: 0 5px 0 var(--edge); }
+#agent-steps .past { opacity: 1; }
+#goal-examples, .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+#goal-examples button { font-family: inherit; font-size: 14px; }
+#agent-status { font: 20px var(--toy); }
+.card { display: grid; gap: 12px; padding: 18px; border: 2px solid var(--edge); border-radius: 16px; background: var(--key); box-shadow: 0 6px 0 var(--edge); overflow-wrap: anywhere; }
+.card.error { background: var(--error-bg); color: var(--error); }
+.card dl { gap: 8px 20px; }
+.card dd { font-weight: 400; }
+.card dd.goal { font-weight: 700; }
+.card ol, .card ul { margin: 0; padding-left: 1.3em; }
+#agent-log { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+#agent-log li { display: grid; gap: 2px; padding: 12px 16px; border: 2px solid var(--edge); border-radius: 12px; background: var(--key); overflow-wrap: anywhere; }
+#agent-log .fail { background: var(--error-bg); color: var(--error); }
+#agent-log .pass { background: var(--right-bg); }
+#agent-log b, .record b { font: 17px var(--toy); }
+.record { display: grid; gap: 6px; padding-top: 12px; border-top: 2px dashed var(--ink); }
+
+#toasts { position: fixed; z-index: 5; left: 50%; top: 16px; transform: translateX(-50%); display: grid; gap: 8px; width: max-content; max-width: 90vw; pointer-events: none; }
+#toasts p { padding: 10px 18px; border: 2px solid var(--edge); border-radius: 12px; background: var(--blue); color: #fff; font: 18px var(--toy); box-shadow: 0 5px 0 var(--edge); text-align: center; }
+.confetti { position: fixed; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; width: 16px; height: 16px; border-radius: 3px; box-shadow: 3px 3px 0 rgb(0 0 0 / .3); }
+
+dialog { width: min(560px, calc(100vw - 32px)); padding: 22px; border: 2px solid var(--edge); border-radius: 18px; background: var(--bg); color: var(--ink); box-shadow: 0 8px 0 var(--edge); }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+#key-box form { display: grid; gap: 12px; }
+#key-box a { color: var(--blue); }
+#badge-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; padding: 0; list-style: none; }
+#badge-list li { display: grid; padding: 10px 14px; border: 2px dashed var(--ink); border-radius: 12px; font-size: 14px; }
+#badge-list b { font: 18px var(--toy); }
+#badge-list .got { border: 2px solid var(--edge); background: var(--blue); color: #fff; box-shadow: 0 4px 0 var(--edge); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
+.progress { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+.hint { font-size: 14px; }
+
+#result { display: grid; gap: 16px; }
+.race { display: grid; gap: 6px; }
+.race-row { display: grid; grid-template-columns: 5em minmax(0, 1fr) 3em; gap: 12px; align-items: center; }
+.track { height: 24px; background: var(--soft); border-radius: 6px; box-shadow: inset 0 3px 0 rgb(0 0 0 / .15); }
+.track i { display: block; height: 100%; background: var(--blue); border-radius: 4px; }
+
+pre { overflow-x: auto; margin: 14px 0; padding: 10px 0; background: var(--soft); border-radius: 8px; font: 14px/1.7 Consolas, "D2Coding", monospace; }
+pre span { display: block; width: max-content; min-width: 100%; padding: 0 14px; }
+pre .now { background: var(--now); font-weight: 700; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 20px; }
+dd { font-weight: 700; }
+
+#log { display: grid; gap: 10px; max-height: 420px; overflow-y: auto; }
+#log:empty, #quiz:empty { display: none; }
+#log p { max-width: 70ch; padding: 10px 14px; border-radius: 10px; background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+#log .user { justify-self: end; background: var(--ink); color: var(--bg); }
+#log .error, #quiz .error { background: var(--error-bg); color: var(--error); }
+#suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+#suggest button { font-family: inherit; }
+#ask { flex-wrap: nowrap; }
+#ask button, #ask { align-items: center; }
+#ask button { flex: none; }
+
+#quiz { display: grid; gap: 8px; }
+#quiz .ask { font-weight: 700; }
+#quiz p { overflow-wrap: anywhere; }
+#quiz button { padding: 8px 14px; font-family: inherit; text-align: left; overflow-wrap: anywhere; }
+#quiz button:disabled { opacity: 1; }
+#quiz .right { background: var(--right-bg); border-color: var(--blue); font-weight: 700; }
+#quiz .wrong { background: var(--error-bg); }
+#quiz .explain, #quiz .error { padding: 10px 14px; border-radius: 10px; }
+#quiz .explain { background: var(--soft); }
+#quiz-next { justify-self: start; }
+
+@media (max-width: 860px) {
+  :root { --d: 8px; }
+  main, [data-mode=compare] #panels { grid-template-columns: minmax(0, 1fr); }
+  .code, .quiz { padding-left: max(4vw, 16px); }
+  .bars, [data-mode=compare] .bars { height: 260px; }
+}
+@media (max-width: 520px) {
+  :root { --d: 6px; }
+  .hud { gap: 8px; }
+  .hud button { padding: 0 9px; font-size: 14px; }
+  .hud b { font-size: 17px; }
+  .xp-track { width: 44px; }
+  #xp-text { display: none; }
+  .bars { padding-left: 4px; }
+  .bar small { font-size: 11px; margin-right: 0; }
+  .block span { font-size: 14px; }
+  #modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #modes button { font-size: 17px; padding: 0 6px; }
+  #agent-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .card dd { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>알고리즘 한 걸음씩</h1>
+    <div class="hud">
+      <b id="level"></b>
+      <div class="xp"><div class="xp-track"><i id="xp-bar"></i></div><span id="xp-text"></span></div>
+      <button type="button" id="badges"></button>
+      <button type="button" id="sound"></button>
+    </div>
+  </div>
+  <div id="modes" role="group" aria-label="모드 선택">
+    <button type="button" data-mode="watch">구경하기</button>
+    <button type="button" data-mode="challenge">도전하기</button>
+    <button type="button" data-mode="compare">비교하기</button>
+    <button type="button" data-mode="agent">실험 Agent</button>
+  </div>
+  <nav id="tabs" aria-label="알고리즘 선택"></nav>
+</header>
+
+<main id="main" data-mode="watch">
+  <section class="stage" aria-label="시각화">
+    <form id="inputs">
+      <label class="grow">숫자 2~16개 (1~99)
+        <input id="numbers" value="38, 12, 71, 5, 54, 90, 23, 66" autocomplete="off">
+      </label>
+      <label id="target-field" hidden>찾을 값
+        <input id="target" type="number" min="1" max="99" value="54">
+      </label>
+      <button type="submit">적용</button>
+      <button type="button" id="random">무작위</button>
+    </form>
+    <p id="form-error" role="alert"></p>
+
+    <div id="panels">
+      <article class="panel">
+        <h2 class="panel-name"></h2>
+        <div class="bars" role="img"></div>
+        <p class="counts"></p>
+        <p class="message" aria-live="polite"></p>
+      </article>
+      <article class="panel second">
+        <label class="rival">비교할 상대 <select id="rival"></select></label>
+        <div class="bars" role="img"></div>
+        <p class="counts"></p>
+        <p class="message"></p>
+      </article>
+    </div>
+
+    <ul class="legend" aria-label="막대 색 설명">
+      <li class="compare"><i></i>비교</li>
+      <li class="swap sort-only"><i></i>이동</li>
+      <li class="pivot sort-only"><i></i>기준</li>
+      <li class="done sort-only"><i></i>확정</li>
+      <li class="found search-only"><i></i>찾음</li>
+    </ul>
+
+    <div id="challenge">
+      <div class="status">
+        <span id="hearts" role="img"></span>
+        <span id="points"></span>
+        <span id="combo"></span>
+        <span id="left"></span>
+      </div>
+      <p id="prompt" aria-live="polite"></p>
+      <div id="choices"></div>
+    </div>
+
+    <div class="controls">
+      <button type="button" id="first">처음</button>
+      <button type="button" id="prev">이전</button>
+      <button type="button" id="play" class="main">재생</button>
+      <button type="button" id="next">다음</button>
+      <label>속도 <input id="speed" type="range" min="1" max="10" value="5"></label>
+    </div>
+    <label class="progress"><span id="count"></span>
+      <input id="seek" type="range" min="0" value="0" aria-label="단계 이동">
+    </label>
+    <p class="hint">키보드: 스페이스 재생·멈춤, ← → 한 단계씩 이동</p>
+  </section>
+
+  <section class="agent" aria-label="실험 Agent">
+    <ol id="agent-steps">
+      <li>문제 적기</li><li>계획 승인</li><li>Agent 작업</li><li>결과 검증</li>
+    </ol>
+    <form id="goal-form">
+      <label class="grow">어떤 배열을 찾아 줄까요?
+        <input id="goal" maxlength="300" placeholder="예: 버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열" autocomplete="off" required>
+      </label>
+      <button type="submit" class="main">계획 세우기</button>
+    </form>
+    <div id="goal-examples">
+      <button type="button">버블 정렬이 퀵 정렬보다 비교를 적게 하는 배열을 찾아줘</button>
+      <button type="button">숫자 8개로 퀵 정렬이 가장 느려지는 배열을 찾아줘</button>
+      <button type="button">선형 탐색이 이진 탐색보다 빠른 경우를 찾아줘</button>
+    </div>
+    <p id="agent-status" role="status"></p>
+    <div id="plan"></div>
+    <ol id="agent-log"></ol>
+    <div id="agent-result"></div>
+    <div id="records"></div>
+  </section>
+
+  <section id="result" aria-live="polite" hidden></section>
+
+  <section class="code single" aria-label="코드">
+    <h2 id="name"></h2>
+    <p id="summary"></p>
+    <pre id="code"></pre>
+    <dl id="complexity"></dl>
+  </section>
+
+  <section class="chat single" aria-label="AI 도우미">
+    <h2>AI 도우미에게 묻기</h2>
+    <p>지금 화면에 보이는 단계를 함께 보고 설명합니다. AI의 답은 틀릴 수 있습니다.</p>
+    <div id="log" aria-live="polite"></div>
+    <div id="suggest">
+      <button type="button">지금 단계를 쉽게 설명해 줘</button>
+      <button type="button">시간 복잡도가 왜 이렇게 돼?</button>
+    </div>
+    <form id="ask">
+      <input id="question" maxlength="500" placeholder="궁금한 점을 적어 주세요" aria-label="질문" autocomplete="off" required>
+      <button type="submit" class="main">보내기</button>
+    </form>
+  </section>
+
+  <section class="quiz single" aria-label="AI 퀴즈">
+    <h2>AI 퀴즈</h2>
+    <p id="quiz-status">지금 보는 알고리즘으로 문제를 냅니다.</p>
+    <div id="quiz" aria-live="polite"></div>
+    <button type="button" id="quiz-next" class="main">문제 받기</button>
+  </section>
+</main>
+<div id="toasts" role="status"></div>
+<dialog id="badge-box" aria-labelledby="badge-title">
+  <h2 id="badge-title">배지</h2>
+  <ul id="badge-list"></ul>
+  <p>기록은 이 브라우저에만 저장됩니다.</p>
+  <div class="row">
+    <button type="button" id="badge-close" class="main">닫기</button>
+    <button type="button" id="reset">기록 지우기</button>
+  </div>
+</dialog>
+<script>
+// 경험치, 레벨, 배지, 효과음, 색종이. 화면 조작은 app.js가 맡고 여기서는 window.game만 내보낸다.
+window.game = (() => {
+  const $ = (id) => document.getElementById(id);
+  const STORE = "algorithm-steps-game";
+  const LEVEL_XP = 100;
+  const SORTS = ["bubble", "selection", "insertion", "merge", "quick"];
+  const SEARCHES = ["linear", "binary"];
+  const ALL = [...SORTS, ...SEARCHES];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const hasAll = (list, keys) => keys.every((k) => list.includes(k));
+
+  const BADGES = [
+    ["첫 관람", "알고리즘 하나를 재생으로 끝까지 보기", (s) => s.watched.length >= 1],
+    ["정렬 박사", "정렬 5가지를 모두 끝까지 보기", (s) => hasAll(s.watched, SORTS)],
+    ["탐색 박사", "탐색 2가지를 모두 끝까지 보기", (s) => hasAll(s.watched, SEARCHES)],
+    ["첫 도전 성공", "도전을 한 번 성공하기", (s) => s.cleared.length >= 1],
+    ["완벽한 도전", "하트 3개를 지키고 도전 성공하기", (s) => s.flawless],
+    ["10연속 정답", "도전에서 10번 연속으로 맞히기", (s) => s.combo >= 10],
+    ["퀴즈왕", "AI 퀴즈를 3번 연속으로 맞히기", (s) => s.quizBest >= 3],
+    ["블록 마스터", "7가지 알고리즘 도전을 모두 성공하기", (s) => hasAll(s.cleared, ALL)],
+  ];
+
+  // ---------- 저장 ----------
+
+  function clean(raw) {
+    const s = raw && typeof raw === "object" ? raw : {};
+    const number = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+    const keys = (v) => (Array.isArray(v) ? ALL.filter((k) => v.includes(k)) : []);
+    return {
+      xp: number(s.xp), watched: keys(s.watched), cleared: keys(s.cleared), flawless: s.flawless === true,
+      combo: number(s.combo), quizNow: number(s.quizNow), quizBest: number(s.quizBest), muted: s.muted === true,
+    };
+  }
+
+  function read() {
+    try {
+      return clean(JSON.parse(localStorage.getItem(STORE)));
+    } catch {
+      return clean(null); // 저장이 막혔거나 값이 깨졌으면 새로 시작한다
+    }
+  }
+
+  let state = read();
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(state));
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 방문 동안만 기록한다
+    }
+  }
+
+  const level = (s) => Math.floor(s.xp / LEVEL_XP) + 1;
+
+  /** 기록을 바꾸고, 그 결과 새로 얻은 배지와 레벨을 알린다. */
+  function update(change) {
+    const before = { level: level(state), badges: BADGES.map(([, , test]) => test(state)) };
+    change(state);
+    save();
+    render();
+    const news = BADGES.filter(([, , test], i) => test(state) && !before.badges[i]).map(([name]) => `새 배지: ${name}`);
+    if (level(state) > before.level) news.unshift(`레벨 ${level(state)}이 되었습니다!`);
+    if (news.length) {
+      news.forEach(toast);
+      sound("level");
+      confetti();
+    }
+  }
+
+  // ---------- 화면 ----------
+
+  function render() {
+    $("level").textContent = `레벨 ${level(state)}`;
+    $("xp-bar").style.width = `${state.xp % LEVEL_XP}%`;
+    $("xp-text").textContent = `${state.xp % LEVEL_XP} / ${LEVEL_XP}`;
+    const got = BADGES.filter(([, , test]) => test(state)).length;
+    $("badges").textContent = `배지 ${got}/${BADGES.length}`;
+    $("sound").textContent = state.muted ? "소리 꺼짐" : "소리 켜짐";
+    $("sound").setAttribute("aria-pressed", !state.muted);
+    $("badge-list").replaceChildren(...BADGES.map(([name, how, test]) => {
+      const li = document.createElement("li");
+      li.className = test(state) ? "got" : "";
+      const title = document.createElement("b");
+      title.textContent = name;
+      const text = document.createElement("span");
+      text.textContent = test(state) ? `획득! ${how}` : how;
+      li.append(title, text);
+      return li;
+    }));
+  }
+
+  function toast(text) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    $("toasts").append(p);
+    setTimeout(() => p.remove(), 4000);
+  }
+
+  function confetti() {
+    if (calm.matches) return;
+    const box = document.createElement("div");
+    box.className = "confetti";
+    box.setAttribute("aria-hidden", "true");
+    document.body.append(box);
+    for (let i = 0; i < 36; i++) {
+      const piece = document.createElement("i");
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = ["#e23b2e", "#2f62e8", "#fff3cf", "#ff9a1f"][i % 4];
+      box.append(piece);
+      piece.animate([
+        { transform: "translateY(-40px) rotate(0deg)" },
+        { transform: `translate(${Math.random() * 160 - 80}px, 105vh) rotate(${Math.random() * 720 - 360}deg)` },
+      ], { duration: 1000 + Math.random() * 500, easing: "ease-in", fill: "both" });
+    }
+    setTimeout(() => box.remove(), 1600);
+  }
+
+  // ---------- 소리 ----------
+
+  // [주파수, 시작(초), 길이(초), 파형]
+  const SOUNDS = {
+    compare: [[520, 0, 0.05, "triangle"]],
+    move: [[260, 0, 0.09, "square"], [390, 0.06, 0.09, "square"]],
+    right: [[660, 0, 0.09, "triangle"], [880, 0.08, 0.14, "triangle"]],
+    wrong: [[220, 0, 0.14, "sawtooth"], [160, 0.12, 0.2, "sawtooth"]],
+    finish: [[523, 0, 0.12, "triangle"], [659, 0.1, 0.12, "triangle"], [784, 0.2, 0.25, "triangle"]],
+    level: [[523, 0, 0.1, "square"], [659, 0.09, 0.1, "square"], [784, 0.18, 0.1, "square"], [1047, 0.27, 0.3, "square"]],
+  };
+  let audio = null;
+
+  function sound(name) {
+    // 사용자가 한 번이라도 누르기 전에는 브라우저가 소리를 막는다
+    if (state.muted || !navigator.userActivation?.hasBeenActive) return;
+    try {
+      audio ??= new AudioContext();
+      if (audio.state === "suspended") audio.resume();
+      for (const [frequency, start, length, type] of SOUNDS[name]) {
+        const t = audio.currentTime + start;
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = type;
+        osc.frequency.value = frequency;
+        gain.gain.setValueAtTime(type === "triangle" ? 0.08 : 0.03, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(t);
+        osc.stop(t + length);
+      }
+    } catch {
+      // 소리를 낼 수 없는 기기에서는 조용히 넘어간다
+    }
+  }
+
+  // ---------- 단추 ----------
+
+  $("sound").addEventListener("click", () => {
+    state.muted = !state.muted;
+    save();
+    render();
+    sound("right");
+  });
+
+  let armed = false;
+  function disarm() {
+    armed = false;
+    $("reset").textContent = "기록 지우기";
+  }
+  $("badges").addEventListener("click", () => { disarm(); $("badge-box").showModal(); });
+  $("badge-close").addEventListener("click", () => $("badge-box").close());
+  $("reset").addEventListener("click", () => {
+    if (!armed) {
+      armed = true;
+      $("reset").textContent = "정말 지우려면 한 번 더 누르세요";
+      return;
+    }
+    state = { ...clean(null), muted: state.muted };
+    save();
+    render();
+    disarm();
+  });
+
+  render();
+
+  return {
+    calm, sound, confetti,
+    watched(key) {
+      if (state.watched.includes(key)) return;
+      update((s) => { s.watched.push(key); s.xp += 15; });
+      toast("처음 끝까지 봤습니다. 경험치 +15");
+    },
+    combo(n) {
+      if (n > state.combo) update((s) => { s.combo = n; });
+    },
+    cleared(key, score, hearts) {
+      update((s) => {
+        s.xp += score;
+        if (!s.cleared.includes(key)) s.cleared.push(key);
+        if (hearts === 3) s.flawless = true;
+      });
+    },
+    quiz(right) {
+      update((s) => {
+        s.quizNow = right ? s.quizNow + 1 : 0;
+        s.quizBest = Math.max(s.quizBest, s.quizNow);
+        if (right) s.xp += 20;
+      });
+    },
+  };
+})();
+</script>
+<script>
+// algorithms.py와 agent.py의 계산을 그대로 옮긴 것. 두 쪽의 결과가 같은지는 tests/test_standalone.py가 확인한다.
+
+function fixJosa(message) {
+  return message.replace(/(\d)(\]?)(을|은|이|와|과)\((를|는|가|과|와)\)/g, (_, digit, bracket, first, second) => {
+    const [withFinal, withoutFinal] = first === "와" ? [second, first] : [first, second];
+    return digit + bracket + ("013678".includes(digit) ? withFinal : withoutFinal);
+  });
+}
+
+const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+const listText = (list) => `[${list.join(", ")}]`;
+
+function runSteps(key, numbers, target = null) {
+  const a = key === "binary" ? [...numbers].sort((x, y) => x - y) : [...numbers];
+  const n = a.length;
+  const c = { compare: 0, write: 0 };
+  const steps = [];
+  const step = (line, message, { marks = {}, done = [], active = null, ask = null } = {}) => steps.push({
+    array: [...a], marks: { ...marks }, done: [...done].sort((x, y) => x - y), active, line,
+    counts: { ...c }, message: fixJosa(message), ask,
+  });
+  const ask = (prompt, choices, answer, why) => ({ prompt: fixJosa(prompt), choices, answer: Number(answer), why: fixJosa(why) });
+  const swap = (i, j) => { [a[i], a[j]] = [a[j], a[i]]; c.write += 2; };
+  const all = range(0, n);
+
+  const algorithms = {
+    bubble() {
+      const done = [];
+      for (let end = n - 1; end > 0; end--) {
+        let swapped = false;
+        for (let i = 0; i < end; i++) {
+          c.compare++;
+          step(5, `${a[i]}와(과) ${a[i + 1]}을(를) 비교합니다.`, {
+            marks: { [i]: "compare", [i + 1]: "compare" }, done,
+            ask: ask("두 블록의 자리를 바꿀까요?", ["바꾼다", "그대로 둔다"], a[i] <= a[i + 1],
+              `왼쪽 ${a[i]}이(가) 오른쪽 ${a[i + 1]}보다 클 때만 바꿉니다.`),
+          });
+          if (a[i] > a[i + 1]) {
+            swap(i, i + 1);
+            swapped = true;
+            step(6, `왼쪽이 더 크므로 ${a[i]}와(과) ${a[i + 1]}의 자리를 바꿨습니다.`,
+              { marks: { [i]: "swap", [i + 1]: "swap" }, done });
+          }
+        }
+        done.push(end);
+        if (!swapped) {
+          step(9, "한 번도 바꾸지 않았으니 이미 정렬된 상태입니다.", { done: all });
+          break;
+        }
+      }
+      step(10, "정렬이 끝났습니다.", { done: all });
+    },
+
+    selection() {
+      for (let start = 0; start < n - 1; start++) {
+        const done = range(0, start);
+        let smallest = start;
+        for (let i = start + 1; i < n; i++) {
+          c.compare++;
+          step(5, `${a[i]}이(가) 현재 최솟값 ${a[smallest]}보다 작은지 비교합니다.`, {
+            marks: { [smallest]: "pivot", [i]: "compare" }, done,
+            ask: ask(`${a[i]}이(가) 새로운 최솟값일까요?`, ["새 최솟값이다", "아니다"], a[i] >= a[smallest],
+              `지금까지의 최솟값 ${a[smallest]}보다 작을 때만 바뀝니다.`),
+          });
+          if (a[i] < a[smallest]) {
+            smallest = i;
+            step(6, `새로운 최솟값은 ${a[i]}입니다.`, { marks: { [i]: "pivot" }, done });
+          }
+        }
+        swap(start, smallest);
+        step(7, `최솟값 ${a[start]}을(를) ${start}번 자리에 놓았습니다.`,
+          { marks: { [start]: "swap", [smallest]: "swap" }, done });
+      }
+      step(8, "정렬이 끝났습니다.", { done: all });
+    },
+
+    insertion() {
+      for (let i = 1; i < n; i++) {
+        let j = i;
+        const active = [0, i];
+        step(3, `${a[i]}을(를) 왼쪽의 정렬된 구간에 끼워 넣습니다.`, { marks: { [i]: "pivot" }, active });
+        while (j > 0) {
+          c.compare++;
+          step(4, `${a[j - 1]}이(가) ${a[j]}보다 큰지 비교합니다.`, {
+            marks: { [j - 1]: "compare", [j]: "pivot" }, active,
+            ask: ask(`${a[j - 1]}을(를) 오른쪽으로 밀까요?`, ["한 칸 민다", "여기서 멈춘다"], a[j - 1] <= a[j],
+              `왼쪽 ${a[j - 1]}이(가) 끼워 넣을 ${a[j]}보다 클 때만 밉니다.`),
+          });
+          if (a[j - 1] <= a[j]) break;
+          swap(j - 1, j);
+          step(5, `${a[j]}이(가) 더 크므로 오른쪽으로 한 칸 밀었습니다.`,
+            { marks: { [j - 1]: "pivot", [j]: "swap" }, active });
+          j--;
+        }
+      }
+      step(7, "정렬이 끝났습니다.", { done: all });
+    },
+
+    merge() {
+      const sort = (lo, hi) => {
+        if (lo >= hi) return;
+        const active = [lo, hi];
+        const mid = Math.floor((lo + hi) / 2);
+        step(6, `${lo}~${hi}번 구간을 ${lo}~${mid}번과 ${mid + 1}~${hi}번으로 나눕니다.`, { active });
+        sort(lo, mid);
+        sort(mid + 1, hi);
+        const left = a.slice(lo, mid + 1);
+        const right = a.slice(mid + 1, hi + 1);
+        step(9, `정렬된 두 묶음 ${listText(left)}와(과) ${listText(right)}을(를) 합칩니다.`, { active });
+        for (let k = lo; k <= hi; k++) {
+          if (left.length && right.length) {
+            c.compare++;
+            step(11, `남은 왼쪽 묶음은 ${listText(left)}, 오른쪽 묶음은 ${listText(right)}입니다. 맨 앞 값끼리 비교합니다.`, {
+              active,
+              ask: ask(`${k}번 자리에 어느 값을 먼저 적을까요?`,
+                [`왼쪽 묶음의 ${left[0]}`, `오른쪽 묶음의 ${right[0]}`], left[0] > right[0],
+                "두 묶음의 맨 앞 값 중 작은 값을 먼저 적습니다. 같으면 왼쪽이 먼저입니다."),
+            });
+          }
+          const fromLeft = !right.length || (left.length && left[0] <= right[0]);
+          a[k] = (fromLeft ? left : right).shift();
+          c.write++;
+          step(fromLeft ? 12 : 14, `${fromLeft ? "왼쪽" : "오른쪽"} 묶음의 ${a[k]}을(를) ${k}번 자리에 적었습니다.`,
+            { marks: { [k]: "swap" }, active });
+        }
+      };
+      sort(0, n - 1);
+      step(15, "정렬이 끝났습니다.", { done: all });
+    },
+
+    quick() {
+      const done = [];
+      const sort = (lo, hi) => {
+        if (lo > hi) return;
+        if (lo === hi) { done.push(lo); return; }
+        const active = [lo, hi];
+        const pivot = a[hi];
+        step(6, `구간의 마지막 값 ${pivot}을(를) 기준(피벗)으로 정합니다.`, { marks: { [hi]: "pivot" }, done, active });
+        let p = lo;
+        for (let i = lo; i < hi; i++) {
+          c.compare++;
+          step(9, `${a[i]}이(가) 기준 ${pivot}보다 작은지 비교합니다.`, {
+            marks: { [hi]: "pivot", [i]: "compare" }, done, active,
+            ask: ask(`${a[i]}을(를) 왼쪽으로 보낼까요?`, ["왼쪽으로 보낸다", "그대로 둔다"], a[i] >= pivot,
+              `기준 ${pivot}보다 작은 값만 왼쪽으로 보냅니다.`),
+          });
+          if (a[i] < pivot) {
+            swap(i, p);
+            step(10, `기준보다 작은 ${a[p]}을(를) 왼쪽 ${p}번 자리로 보냈습니다.`,
+              { marks: { [hi]: "pivot", [i]: "swap", [p]: "swap" }, done, active });
+            p++;
+          }
+        }
+        swap(p, hi);
+        done.push(p);
+        step(12, `기준 ${pivot}의 자리가 ${p}번으로 확정됐습니다.`, { marks: { [p]: "swap" }, done, active });
+        sort(lo, p - 1);
+        sort(p + 1, hi);
+      };
+      sort(0, n - 1);
+      step(15, "정렬이 끝났습니다.", { done: all });
+    },
+
+    linear() {
+      for (let i = 0; i < n; i++) {
+        c.compare++;
+        step(3, `${i}번 값 ${a[i]}이(가) ${target}인지 확인합니다.`, {
+          marks: { [i]: "compare" }, active: [i, n - 1],
+          ask: ask("다음에는 무엇을 할까요?", ["찾았다", "다음 칸으로 간다"], a[i] !== target,
+            `지금 값은 ${a[i]}, 찾는 값은 ${target}입니다.`),
+        });
+        if (a[i] === target) {
+          step(4, `${target}을(를) ${i}번 자리에서 찾았습니다.`, { marks: { [i]: "found" } });
+          return;
+        }
+      }
+      step(5, `끝까지 확인했지만 ${target}은(는) 없습니다.`);
+    },
+
+    binary() {
+      let [left, right] = [0, n - 1];
+      step(2, "이진 탐색은 정렬된 배열이 필요해서, 먼저 오름차순으로 정렬해 두었습니다.", { active: [left, right] });
+      while (left <= right) {
+        const mid = Math.floor((left + right) / 2);
+        c.compare++;
+        step(5, `가운데 ${mid}번 값 ${a[mid]}을(를) ${target}과(와) 비교합니다.`, {
+          marks: { [mid]: "compare" }, active: [left, right],
+          ask: ask("다음에는 어디를 볼까요?", ["왼쪽 절반", "오른쪽 절반", "찾았다"], a[mid] === target ? 2 : a[mid] < target,
+            `가운데 값은 ${a[mid]}, 찾는 값은 ${target}입니다. 작은 값은 왼쪽, 큰 값은 오른쪽에 있습니다.`),
+        });
+        if (a[mid] === target) {
+          step(6, `${target}을(를) ${mid}번 자리에서 찾았습니다.`, { marks: { [mid]: "found" } });
+          return;
+        }
+        const goRight = a[mid] < target;
+        const message = goRight ? `${a[mid]}은(는) ${target}보다 작으니 왼쪽 절반을 버립니다.`
+          : `${a[mid]}은(는) ${target}보다 크니 오른쪽 절반을 버립니다.`;
+        if (goRight) left = mid + 1;
+        else right = mid - 1;
+        step(goRight ? 8 : 10, message, { active: left <= right ? [left, right] : null });
+      }
+      step(11, `남은 구간이 없습니다. ${target}은(는) 배열에 없습니다.`);
+    },
+  };
+
+  if ((key === "linear" || key === "binary") && target === null) throw new Error("탐색 알고리즘에는 찾을 값이 필요합니다");
+  algorithms[key]();
+  return steps;
+}
+
+// ---------- 실험 Agent의 완료 조건 ----------
+
+const METRICS = { compare: "비교 횟수", write: "쓰기 횟수" };
+
+/** 계획이 올바른지 검사하고, 고칠 것이 없으면 정리한 계획을 돌려준다. info는 { key: {name, kind} }. */
+function checkPlan(plan, info) {
+  const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+  const stop = (why) => { throw new Error(why); };
+  if (typeof plan?.possible !== "boolean" || typeof plan.reason !== "string") stop("형식이 다릅니다");
+  if (!Array.isArray(plan.steps) || !isInt(plan.steps.length, 1, 5) || !plan.steps.every((s) => typeof s === "string")) stop("순서가 없습니다");
+  if (!Object.hasOwn(info, plan.algorithm) || !(plan.rival === "none" || Object.hasOwn(info, plan.rival))) stop("없는 알고리즘입니다");
+  if (!Object.hasOwn(METRICS, plan.metric)) stop("없는 측정값입니다");
+  if (!["fewer_than_rival", "more_than_rival", "at_most", "at_least"].includes(plan.relation)) stop("없는 관계입니다");
+  if (!isInt(plan.amount, 0, 500) || !isInt(plan.min_length, 2, 16) || !isInt(plan.max_length, 2, 16)) stop("숫자 범위가 다릅니다");
+  if (!plan.possible) return plan;
+  const { kind } = info[plan.algorithm];
+  if (plan.min_length > plan.max_length) stop("배열 길이 범위가 거꾸로입니다");
+  if (kind === "search" && plan.metric === "write") stop("탐색은 쓰기를 하지 않습니다");
+  if (!plan.relation.endsWith("rival")) return { ...plan, rival: "none" };
+  if (plan.rival === "none" || plan.rival === plan.algorithm || info[plan.rival].kind !== kind) stop("같은 종류의 다른 알고리즘과 견주어야 합니다");
+  if (plan.amount < 1) stop("차이는 1 이상이어야 합니다");
+  return plan;
+}
+
+function conditionText(plan, info) {
+  const length = plan.min_length === plan.max_length ? `숫자 ${plan.min_length}개` : `숫자 ${plan.min_length}~${plan.max_length}개`;
+  const start = `${length} 배열에서 ${info[plan.algorithm].name}의 ${METRICS[plan.metric]}가`;
+  if (plan.rival !== "none") {
+    return `${start} ${info[plan.rival].name}보다 ${plan.amount}번 이상 ${plan.relation === "fewer_than_rival" ? "적다" : "많다"}`;
+  }
+  return `${start} ${plan.amount}번 ${plan.relation === "at_most" ? "이하" : "이상"}이다`;
+}
+
+const measure = (key, numbers, target) => runSteps(key, numbers, target).at(-1).counts;
+
+function verifyPlan(plan, numbers, target, info) {
+  const keys = plan.rival === "none" ? [plan.algorithm] : [plan.algorithm, plan.rival];
+  const [mine, other] = keys.map((key) => measure(key, numbers, target)[plan.metric]);
+  const ok = {
+    fewer_than_rival: other - mine >= plan.amount, more_than_rival: mine - other >= plan.amount,
+    at_most: mine <= plan.amount, at_least: mine >= plan.amount,
+  }[plan.relation];
+  const lengthOk = plan.min_length <= numbers.length && numbers.length <= plan.max_length;
+  return {
+    ok: ok && lengthOk, length_ok: lengthOk, metric: METRICS[plan.metric],
+    counts: keys.map((key, i) => ({ algorithm: key, name: info[key].name, value: [mine, other][i] })),
+  };
+}
+</script>
+<script>
+const DATA = {"algorithms": [{"key": "bubble", "name": "버블 정렬", "kind": "sort", "code": "def bubble_sort(a):\n    for end in range(len(a) - 1, 0, -1):\n        swapped = False\n        for i in range(end):\n            if a[i] > a[i + 1]:\n                a[i], a[i + 1] = a[i + 1], a[i]\n                swapped = True\n        if not swapped:\n            break\n    return a", "summary": "이웃한 두 값을 비교해 큰 값을 뒤로 보내기를 반복합니다.", "complexity": {"best": "O(n)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}}, {"key": "selection", "name": "선택 정렬", "kind": "sort", "code": "def selection_sort(a):\n    for start in range(len(a) - 1):\n        smallest = start\n        for i in range(start + 1, len(a)):\n            if a[i] < a[smallest]:\n                smallest = i\n        a[start], a[smallest] = a[smallest], a[start]\n    return a", "summary": "남은 값 중 가장 작은 값을 골라 앞에서부터 채웁니다.", "complexity": {"best": "O(n²)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}}, {"key": "insertion", "name": "삽입 정렬", "kind": "sort", "code": "def insertion_sort(a):\n    for i in range(1, len(a)):\n        j = i\n        while j > 0 and a[j - 1] > a[j]:\n            a[j - 1], a[j] = a[j], a[j - 1]\n            j -= 1\n    return a", "summary": "값을 하나씩 꺼내 이미 정렬된 왼쪽 구간의 알맞은 자리에 끼웁니다.", "complexity": {"best": "O(n)", "average": "O(n²)", "worst": "O(n²)", "space": "O(1)"}}, {"key": "merge", "name": "병합 정렬", "kind": "sort", "code": "def merge_sort(a, lo=0, hi=None):\n    if hi is None:\n        hi = len(a) - 1\n    if lo >= hi:\n        return a\n    mid = (lo + hi) // 2\n    merge_sort(a, lo, mid)\n    merge_sort(a, mid + 1, hi)\n    left, right = a[lo:mid + 1], a[mid + 1:hi + 1]\n    for k in range(lo, hi + 1):\n        if not right or (left and left[0] <= right[0]):\n            a[k] = left.pop(0)\n        else:\n            a[k] = right.pop(0)\n    return a", "summary": "반으로 계속 나눈 뒤, 정렬된 묶음끼리 합칩니다.", "complexity": {"best": "O(n log n)", "average": "O(n log n)", "worst": "O(n log n)", "space": "O(n)"}}, {"key": "quick", "name": "퀵 정렬", "kind": "sort", "code": "def quick_sort(a, lo=0, hi=None):\n    if hi is None:\n        hi = len(a) - 1\n    if lo >= hi:\n        return a\n    pivot = a[hi]\n    p = lo\n    for i in range(lo, hi):\n        if a[i] < pivot:\n            a[i], a[p] = a[p], a[i]\n            p += 1\n    a[p], a[hi] = a[hi], a[p]\n    quick_sort(a, lo, p - 1)\n    quick_sort(a, p + 1, hi)\n    return a", "summary": "기준값보다 작은 값과 큰 값으로 나누기를 반복합니다.", "complexity": {"best": "O(n log n)", "average": "O(n log n)", "worst": "O(n²)", "space": "O(log n)"}}, {"key": "linear", "name": "선형 탐색", "kind": "search", "code": "def linear_search(a, target):\n    for i in range(len(a)):\n        if a[i] == target:\n            return i\n    return -1", "summary": "처음부터 끝까지 하나씩 확인합니다.", "complexity": {"best": "O(1)", "average": "O(n)", "worst": "O(n)", "space": "O(1)"}}, {"key": "binary", "name": "이진 탐색", "kind": "search", "code": "def binary_search(a, target):\n    left, right = 0, len(a) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if a[mid] == target:\n            return mid\n        if a[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1", "summary": "정렬된 배열의 가운데를 확인하고 절반씩 버립니다.", "complexity": {"best": "O(1)", "average": "O(log n)", "worst": "O(log n)", "space": "O(1)"}}], "model": "gemini-3.5-flash-lite", "prompts": {"chat": "당신은 알고리즘 시각화 웹사이트의 학습 도우미입니다. 상대는 프로그래밍을 막 배우기 시작한 학생입니다.\n\n- 한국어로, 쉬운 말로 답합니다. 보통 3~5문장이면 충분합니다.\n- 함께 전달되는 화면 상태(알고리즘, 배열, 현재 단계)의 실제 숫자를 예로 들어 설명합니다.\n- 화면이 일반 텍스트로 표시되므로 마크다운 기호나 표를 쓰지 않습니다.\n- 알고리즘이나 프로그래밍과 관계없는 질문은 짧게 사양하고 학습 주제로 안내합니다.", "quiz": "당신은 알고리즘을 처음 배우는 학생에게 객관식 문제를 내는 선생님입니다.\n\n- 주어진 <자료>만으로 답을 확인할 수 있는 문제를 한국어로 하나 냅니다.\n- 보기 4개 중 정답은 정확히 하나여야 합니다. 나머지 셋은 어떤 경우에도 틀린 내용이어야 합니다. 예를 들어 정답이 변수 이름이면, 그 변수가 가질 수 있는 숫자를 다른 보기로 쓰지 않습니다.\n- 학생에게는 <자료>가 보이지 않으므로 \"제시된 자료\"라는 말을 쓰지 않고, 코드를 물을 때는 해당 줄을 문제에 적습니다.\n- 해설은 왜 그 답이 맞는지 2~3문장으로 설명합니다. 보기 순서는 나중에 섞이므로 보기의 번호를 말하지 않습니다.\n- 마크다운 기호를 쓰지 않습니다.", "plan": "당신은 알고리즘 실험을 설계하는 Agent입니다. 학생의 목표를, 배열을 찾아 숫자로 확인할 수 있는 실험 계획으로 바꿉니다.\n\n- 측정할 수 있는 것은 비교 횟수(compare)와 쓰기 횟수(write)뿐입니다. \"빠르다, 느리다\"는 비교 횟수로 봅니다.\n- 배열은 1~99 정수 2~16개입니다. 학생이 개수를 말하지 않으면 6~10개로 합니다.\n- 두 알고리즘을 견줄 때는 정렬끼리, 탐색끼리만 됩니다. 학생이 차이를 말하지 않으면 amount는 1입니다.\n- \"가장 느린 배열\"처럼 최대나 최소를 찾는 목표는 이론으로 알 수 있는 횟수를 기준으로 at_least나 at_most를 씁니다. 예: 퀵 정렬의 최대 비교 횟수는 n(n-1)/2이므로 8개면 28.\n- 목표가 이루어질지는 실험으로 확인할 일이니 미리 판단하지 않습니다. 이상하거나 어려워 보여도 횟수로 확인할 수 있으면 possible은 true입니다. 배열의 상태에 따라 단순한 알고리즘이 더 적게 비교할 수도 있습니다.\n- 선형 탐색과 이진 탐색도 견줄 수 있습니다. 이진 탐색을 실행할 때는 배열을 자동으로 정렬합니다.\n- possible이 false인 경우는 알고리즘 횟수와 관계없는 목표뿐입니다(날씨, 코드 작성 부탁 등). 이유를 쉬운 한국어로 씁니다.\n- steps에는 어떤 배열을 왜 시험할지 적습니다. 답이 되는 배열을 미리 적지 않습니다.", "run": "당신은 알고리즘 실험 Agent입니다. 도구로 배열을 만들고 실행해 보면서 완료 조건을 만족하는 배열을 찾습니다.\n\n- 추측하지 말고 도구로 잰 숫자를 보고 다음 실험을 정합니다. 한 번 실패한 배열을 다시 시험하지 않습니다.\n- 조건을 만족하는 배열을 확인하면 바로 submit_answer로 제출합니다. 검증에 실패하면 결과를 보고 다른 배열을 찾습니다.\n- 탐색 알고리즘에는 target을 꼭 넣습니다."}, "schemas": {"quiz": {"properties": {"question": {"minLength": 1, "title": "Question", "type": "string"}, "choices": {"items": {"type": "string"}, "maxItems": 4, "minItems": 4, "title": "Choices", "type": "array"}, "answer": {"description": "정답 보기의 위치. 첫 번째 보기가 0", "maximum": 3, "minimum": 0, "title": "Answer", "type": "integer"}, "explanation": {"minLength": 1, "title": "Explanation", "type": "string"}}, "required": ["question", "choices", "answer", "explanation"], "title": "Quiz", "type": "object"}, "plan": {"properties": {"possible": {"description": "배열을 찾아 숫자로 확인할 수 있는 목표이면 true", "title": "Possible", "type": "boolean"}, "reason": {"description": "possible이 false인 이유. 가능하면 목표를 한 문장으로 다시 쓴 것", "title": "Reason", "type": "string"}, "algorithm": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Algorithm", "type": "string"}, "metric": {"enum": ["compare", "write"], "title": "Metric", "type": "string"}, "relation": {"enum": ["fewer_than_rival", "more_than_rival", "at_most", "at_least"], "title": "Relation", "type": "string"}, "rival": {"description": "견줄 알고리즘. at_most와 at_least이면 none", "enum": ["none", "bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Rival", "type": "string"}, "amount": {"description": "rival과의 최소 차이(1 이상), 또는 at_most/at_least의 기준 횟수", "maximum": 500, "minimum": 0, "title": "Amount", "type": "integer"}, "min_length": {"maximum": 16, "minimum": 2, "title": "Min Length", "type": "integer"}, "max_length": {"maximum": 16, "minimum": 2, "title": "Max Length", "type": "integer"}, "steps": {"description": "실험 순서. 한국어 짧은 문장", "items": {"type": "string"}, "maxItems": 5, "minItems": 1, "title": "Steps", "type": "array"}}, "required": ["possible", "reason", "algorithm", "metric", "relation", "rival", "amount", "min_length", "max_length", "steps"], "title": "Plan", "type": "object"}}, "tools": [{"name": "make_array", "description": "원하는 모양의 배열을 만든다. sorted 정렬됨, reversed 역순, nearly_sorted 거의 정렬됨, random 무작위, same 모두 같은 값", "parametersJsonSchema": {"properties": {"pattern": {"enum": ["sorted", "reversed", "nearly_sorted", "random", "same"], "title": "Pattern", "type": "string"}, "length": {"maximum": 16, "minimum": 2, "title": "Length", "type": "integer"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["pattern", "length", "why"], "title": "ArrayInput", "type": "object"}}, {"name": "run_algorithm", "description": "알고리즘 하나를 배열에 실행해 비교 횟수와 쓰기 횟수를 잰다", "parametersJsonSchema": {"properties": {"algorithm": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Algorithm", "type": "string"}, "numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["algorithm", "numbers", "why"], "title": "RunInput", "type": "object"}}, {"name": "compare_algorithms", "description": "같은 배열로 두 알고리즘을 실행해 횟수를 견준다", "parametersJsonSchema": {"properties": {"first": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "First", "type": "string"}, "second": {"enum": ["bubble", "selection", "insertion", "merge", "quick", "linear", "binary"], "title": "Second", "type": "string"}, "numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 도구를 쓰는 이유. 한국어 한 문장", "title": "Why", "type": "string"}}, "required": ["first", "second", "numbers", "why"], "title": "CompareInput", "type": "object"}}, {"name": "submit_answer", "description": "완료 조건을 만족하는 배열을 찾았을 때 제출한다. 프로그램이 다시 실행해 검증한다", "parametersJsonSchema": {"properties": {"numbers": {"items": {"maximum": 99, "minimum": 1, "type": "integer"}, "maxItems": 16, "minItems": 2, "title": "Numbers", "type": "array"}, "target": {"anyOf": [{"maximum": 99, "minimum": 1, "type": "integer"}, {"type": "null"}], "default": null, "description": "탐색 알고리즘에서 찾을 값", "title": "Target"}, "why": {"description": "이 배열이 조건을 만족하는 까닭. 학생이 이해할 한국어 2~3문장", "title": "Why", "type": "string"}}, "required": ["numbers", "why"], "title": "SubmitInput", "type": "object"}}], "limits": {"turns": 10, "tools": 20}, "topics": ["알고리즘이 동작하는 방식", "시간 복잡도와 추가 메모리", "코드의 특정 줄이 하는 일", "작은 배열에 적용했을 때 첫 비교에서 일어나는 일"]};
+// 서버 없이 열었을 때 서버(app.py, tutor.py, agent.py)가 하던 일을 브라우저에서 한다.
+// 화면 코드가 부르는 /api/... 요청을 가로채므로 화면 코드는 서버용과 같다.
+// 지시문과 형식(DATA)은 build_html.py가 파이썬 코드에서 뽑아 넣는다.
+window.standalone = true;
+{
+  const { algorithms, model, prompts, schemas, tools, limits, topics } = DATA;
+  const info = Object.fromEntries(algorithms.map((a) => [a.key, a]));
+  const realFetch = window.fetch.bind(window);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+  class AiError extends Error {}
+
+  // ---------- API 키: 이 탭을 닫으면 사라진다 ----------
+
+  const KEY = "gemini-key";
+  let apiKey = "";
+  try { apiKey = sessionStorage.getItem(KEY) || ""; } catch { /* 저장이 막혀도 이번 화면에서는 쓸 수 있다 */ }
+
+  const box = document.createElement("dialog");
+  box.id = "key-box";
+  box.setAttribute("aria-labelledby", "key-title");
+  box.innerHTML = `
+    <form method="dialog">
+      <h2 id="key-title">AI 키 넣기</h2>
+      <p>실험 Agent, AI 도우미, AI 퀴즈에는 Gemini API 키가 필요합니다. 키는 <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 만들 수 있습니다.</p>
+      <label>Gemini API 키 <input id="key-input" type="password" autocomplete="off"></label>
+      <p>키는 이 탭에만 보관하고 Google에만 보냅니다. 탭을 닫으면 지워집니다. 입력한 내용은 Google 제품 개선에 쓰일 수 있으니 개인정보는 적지 마세요.</p>
+      <div class="row"><button class="main" value="save">저장</button><button value="cancel" formnovalidate>닫기</button></div>
+    </form>`;
+  document.body.append(box);
+  const keyButton = document.createElement("button");
+  keyButton.type = "button";
+  keyButton.id = "key-open";
+  document.querySelector(".hud").append(keyButton);
+  const showKey = () => { keyButton.textContent = apiKey ? "AI 키 있음" : "AI 키 넣기"; };
+  showKey();
+  keyButton.addEventListener("click", () => { box.returnValue = ""; $("key-input").value = apiKey; box.showModal(); });
+  box.addEventListener("close", () => {
+    if (box.returnValue === "save") {
+      apiKey = $("key-input").value.trim();
+      try { sessionStorage.setItem(KEY, apiKey); } catch { /* 위와 같다 */ }
+      showKey();
+    }
+    $("key-input").value = "";
+  });
+
+  // ---------- Gemini ----------
+
+  async function gemini(method, body, signal) {
+    if (!apiKey) throw new AiError("AI 기능을 쓰려면 오른쪽 위 'AI 키 넣기'에서 Gemini API 키를 넣어 주세요.");
+    let res;
+    try {
+      res = await realFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }, body: JSON.stringify(body), signal,
+      });
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      throw new AiError("Gemini에 연결하지 못했습니다. 인터넷 연결과 API 키를 확인해 주세요.");
+    }
+    if (res.ok) return res;
+    const { error } = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403 || error?.message?.includes("API key")) throw new AiError("Gemini API 키가 올바르지 않습니다. 키를 다시 확인해 주세요.");
+    if (res.status === 429) throw new AiError("Gemini 무료 사용 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요.");
+    throw new AiError(`Gemini 서버가 오류를 보냈습니다(${res.status}). 잠시 뒤에 다시 시도해 주세요.`);
+  }
+
+  const system = (text) => ({ parts: [{ text }] });
+  const said = (role, text) => ({ role, parts: [{ text }] });
+  const textOf = (chunk) => (chunk.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+
+  /** 형식에 맞는 답을 받는다. 형식이 틀리면 한 번만 다시 요청한다. */
+  async function generateJson(prompt, instruction, schema, check, failure, signal) {
+    for (let i = 0; i < 2; i++) {
+      const res = await gemini("generateContent", {
+        contents: [said("user", prompt)], systemInstruction: system(instruction),
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
+      }, signal);
+      const answer = await res.json();
+      try {
+        return check(JSON.parse(textOf(answer)));
+      } catch { /* 다시 요청한다 */ }
+    }
+    throw new AiError(failure);
+  }
+
+  // ---------- AI 도우미와 퀴즈 ----------
+
+  async function* chat(req, signal) {
+    const steps = runSteps(req.algorithm, req.numbers, req.target);
+    const now = steps[req.step];
+    const a = info[req.algorithm];
+    const question = ["<화면 상태>", `알고리즘: ${a.name}`, `처음 배열: ${listText(req.numbers)}`,
+      ...(a.kind === "search" ? [`찾는 값: ${req.target}`] : []),
+      `현재 단계: ${req.step + 1} / ${steps.length}`, `현재 배열: ${listText(now.array)}`, `단계 설명: ${now.message}`,
+      "코드:", a.code, "</화면 상태>", "", req.question].join("\n");
+    const res = await gemini("streamGenerateContent?alt=sse", {
+      contents: [...req.history.map((m) => said(m.role === "assistant" ? "model" : "user", m.content)), said("user", question)],
+      systemInstruction: system(prompts.chat),
+    }, signal);
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    let reason = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += done ? "\n" : value;
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const chunk = JSON.parse(line.slice(5));
+        const text = textOf(chunk);
+        if (text) yield { text };
+        reason = chunk.candidates?.[0]?.finishReason ?? reason;
+      }
+      if (done) break;
+    }
+    if (reason !== "STOP") throw new AiError("답변이 완성되지 않았습니다. 질문을 바꿔서 다시 물어봐 주세요.");
+  }
+
+  function checkQuiz(q) {
+    const texts = [q.question, q.explanation, ...q.choices];
+    if (q.choices.length !== 4 || new Set(q.choices.map((c) => c.trim())).size !== 4
+      || !texts.every((t) => typeof t === "string" && t.trim()) || ![0, 1, 2, 3].includes(q.answer)) throw new Error("형식이 다릅니다");
+    const correct = q.choices[q.answer];
+    const choices = q.choices.map((c) => [Math.random(), c]).sort((x, y) => x[0] - y[0]).map(([, c]) => c);
+    return { ...q, choices, answer: choices.indexOf(correct) };
+  }
+
+  function quiz(req, signal) {
+    const a = info[req.algorithm];
+    const c = a.complexity;
+    const lines = ["<자료>", `알고리즘: ${a.name}`, `설명: ${a.summary}`,
+      `시간 복잡도: 최선 ${c.best}, 평균 ${c.average}, 최악 ${c.worst}`, `추가 메모리: ${c.space}`, "코드:", a.code, "</자료>",
+      `주제: ${pick(topics)}`];
+    if (req.asked.length) lines.push("이미 낸 문제이니 다른 내용으로 내세요:", ...req.asked.map((q) => `- ${q}`));
+    return generateJson(lines.join("\n"), prompts.quiz, schemas.quiz, checkQuiz, "문제를 만들지 못했습니다. 다시 시도해 주세요.", signal);
+  }
+
+  // ---------- 실험 Agent ----------
+
+  const waiting = new Map(); // 승인을 기다리는 계획. 승인하면 꺼내 쓰므로 한 번만 실행된다
+  let planCount = 0;
+
+  function take(id) {
+    const found = waiting.get(id);
+    waiting.delete(id);
+    return found;
+  }
+
+  async function makePlan(req, signal) {
+    const old = take(req.plan_id);
+    const lines = [`학생의 목표: ${req.goal}`, "쓸 수 있는 알고리즘:", ...algorithms.map((a) => `- ${a.key}: ${a.name} (${a.kind})`)];
+    if (old && req.feedback) {
+      lines.push(`이전 계획의 완료 조건: ${conditionText(old.plan, info)}`, `이전 계획의 순서: ${JSON.stringify(old.plan.steps)}`, `학생이 요청한 수정: ${req.feedback}`);
+    }
+    const plan = await generateJson(lines.join("\n"), prompts.plan, schemas.plan, (p) => checkPlan(p, info),
+      "실험 계획을 만들지 못했습니다. 목표를 더 구체적으로 적어 주세요.", signal);
+    if (!plan.possible) return { possible: false, reason: plan.reason };
+    const id = `plan-${++planCount}`;
+    waiting.set(id, { goal: req.goal, plan });
+    return {
+      possible: true, plan_id: id, condition: conditionText(plan, info), steps: plan.steps, algorithm: plan.algorithm, rival: plan.rival,
+      tools: Object.fromEntries(tools.map((t) => [t.name, t.description])), max_turns: limits.turns,
+    };
+  }
+
+  function checkArgs(tool, args) {
+    const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+    const stop = (why) => { throw new Error(`입력이 올바르지 않습니다: ${why}`); };
+    if (typeof args.why !== "string") stop("이유(why)가 없습니다");
+    if (tool === "make_array") {
+      if (!["sorted", "reversed", "nearly_sorted", "random", "same"].includes(args.pattern)) stop("없는 모양입니다");
+      if (!isInt(args.length, 2, 16)) stop("길이는 2~16입니다");
+      return;
+    }
+    if (!Array.isArray(args.numbers) || !isInt(args.numbers.length, 2, 16) || !args.numbers.every((v) => isInt(v, 1, 99))) stop("배열은 1~99 정수 2~16개입니다");
+    args.target ??= null;
+    if (args.target !== null && !isInt(args.target, 1, 99)) stop("찾을 값은 1~99입니다");
+    const keys = { run_algorithm: [args.algorithm], compare_algorithms: [args.first, args.second], submit_answer: [] }[tool];
+    if (!keys.every((key) => Object.hasOwn(info, key))) stop("없는 알고리즘입니다");
+  }
+
+  function makeArray(pattern, length) {
+    if (pattern === "same") return Array(length).fill(1 + Math.floor(Math.random() * 99));
+    const pool = range(1, 100);
+    const numbers = range(0, length).map(() => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    if (pattern !== "random") numbers.sort((x, y) => (pattern === "reversed" ? y - x : x - y));
+    if (pattern === "nearly_sorted") {
+      const i = Math.floor(Math.random() * (length - 1));
+      [numbers[i], numbers[i + 1]] = [numbers[i + 1], numbers[i]];
+    }
+    return numbers;
+  }
+
+  function useTool(name, args) {
+    if (name === "make_array") return { numbers: makeArray(args.pattern, args.length) };
+    if (name === "run_algorithm") return measure(args.algorithm, args.numbers, args.target);
+    return Object.fromEntries([args.first, args.second].map((key) => [key, measure(key, args.numbers, args.target)]));
+  }
+
+  async function* runAgent({ goal, plan }, signal) {
+    const contents = [said("user", [`목표: ${goal}`, `완료 조건: ${conditionText(plan, info)}`, "승인된 계획:",
+      ...plan.steps.map((s) => `- ${s}`), `AI 호출은 최대 ${limits.turns}번입니다.`].join("\n"))];
+    let used = 0;
+    for (let turn = 0; turn < limits.turns; turn++) {
+      const res = await gemini("generateContent", {
+        contents, systemInstruction: system(prompts.run),
+        tools: [{ functionDeclarations: tools }], toolConfig: { functionCallingConfig: { mode: "ANY" } },
+      }, signal);
+      const content = (await res.json()).candidates?.[0]?.content;
+      const calls = (content?.parts ?? []).filter((p) => p.functionCall).map((p) => p.functionCall);
+      if (!calls.length) throw new AiError("Agent가 다음 행동을 정하지 못했습니다. 다시 실행해 주세요.");
+      contents.push(content); // 받은 그대로 돌려줘야 대화가 이어진다
+      const replies = [];
+      for (const call of calls) {
+        if (++used > limits.tools) {
+          yield { type: "done", ok: false, text: `도구를 ${limits.tools}번 썼지만 조건을 만족하는 배열을 찾지 못했습니다.` };
+          return;
+        }
+        const args = { ...call.args };
+        let output;
+        try {
+          if (!tools.some((t) => t.name === call.name)) throw new Error("없는 도구입니다");
+          checkArgs(call.name, args);
+          if (call.name === "submit_answer") {
+            const check = verifyPlan(plan, args.numbers, args.target, info);
+            yield { type: "check", numbers: args.numbers, target: args.target, ...check };
+            if (check.ok) {
+              yield { type: "done", ok: true, numbers: args.numbers, target: args.target, text: args.why, check };
+              return;
+            }
+            output = { verified: false, ...check };
+          } else {
+            output = useTool(call.name, args);
+          }
+        } catch (e) {
+          output = { error: e.message };
+        }
+        if (!("verified" in output)) yield { type: "tool", name: call.name, input: args, output };
+        replies.push({ functionResponse: { ...(call.id && { id: call.id }), name: call.name, response: output } });
+      }
+      contents.push({ role: "user", parts: replies });
+    }
+    yield { type: "done", ok: false, text: `AI를 ${limits.turns}번 불렀지만 조건을 만족하는 배열을 찾지 못했습니다.` };
+  }
+
+  // ---------- 서버 대신 답하기 ----------
+
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  function stream(events, signal) {
+    const encoder = new TextEncoder();
+    return new Response(new ReadableStream({
+      async pull(controller) {
+        try {
+          const { value, done } = await events.next();
+          if (done) controller.close();
+          else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
+        } catch (e) {
+          if (signal?.aborted) return controller.error(e);
+          const error = e instanceof AiError ? e.message : "예상하지 못한 문제가 생겼습니다. 다시 시도해 주세요.";
+          controller.enqueue(encoder.encode(`${JSON.stringify({ error })}\n`));
+          controller.close();
+        }
+      },
+    }));
+  }
+
+  async function answer(path, req, signal) {
+    if (path === "/api/algorithms") return json(algorithms);
+    if (path === "/api/run") return json({ steps: runSteps(req.algorithm, req.numbers, req.target) });
+    if (path === "/api/chat") return stream(chat(req, signal), signal);
+    if (path === "/api/quiz") return json(await quiz(req, signal));
+    if (path === "/api/agent/plan") return json(await makePlan(req, signal));
+    const approved = take(req.plan_id);
+    if (!approved) return json({ detail: "승인할 계획이 없습니다. 계획을 다시 만들어 주세요." }, 409);
+    return stream(runAgent(approved, signal), signal);
+  }
+
+  window.fetch = async (url, options = {}) => {
+    if (typeof url !== "string" || !url.startsWith("/api/")) return realFetch(url, options);
+    try {
+      return await answer(url, options.body ? JSON.parse(options.body) : null, options.signal);
+    } catch (e) {
+      if (e instanceof AiError) return json({ detail: e.message }, 503);
+      throw e;
+    }
+  };
+}
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const ROLE = { compare: "비교", swap: "이동", pivot: "기준", found: "찾음" };
+
+const panels = [...document.querySelectorAll(".panel")].map((root) => ({
+  root,
+  bars: root.querySelector(".bars"),
+  counts: root.querySelector(".counts"),
+  message: root.querySelector(".message"),
+  steps: [],
+}));
+
+let algorithms = [];
+let current = null; // 선택한 알고리즘
+let mode = "watch"; // watch(구경), challenge(도전), compare(비교), agent(실험 Agent)
+let input = null; // 지금 단계들을 만든 입력값 { algorithm, numbers, target }
+let total = 0; // 두 화면 중 더 긴 쪽의 단계 수. 불러오는 중이면 0
+let index = 0;
+let timer = null;
+let fromStart = false; // 건너뛰지 않고 처음부터 재생했는지
+let history = [];
+let runId = 0;
+
+function el(tag, className = "", text = "") {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+async function post(url, body, signal) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok) {
+    const { detail } = await res.json().catch(() => ({}));
+    throw new Error(typeof detail === "string" ? detail : `서버가 요청을 처리하지 못했습니다(${res.status}).`);
+  }
+  return res;
+}
+
+/** 한 줄에 JSON 하나씩 오는 응답을 읽어 onEvent에 넘긴다. */
+async function readEvents(res, onEvent) {
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      const event = JSON.parse(line);
+      if (event.error) throw new Error(event.error);
+      onEvent(event);
+    }
+  }
+}
+
+const byKey = (key) => algorithms.find((a) => a.key === key);
+const rival = () => byKey($("rival").value);
+
+// ---------- 입력 ----------
+
+function readInput() {
+  const parts = $("numbers").value.split(/[\s,]+/).filter(Boolean);
+  const valid = (text) => /^\d+$/.test(text) && +text >= 1 && +text <= 99;
+  if (parts.length < 2 || parts.length > 16) throw new Error("숫자를 2개에서 16개까지 적어 주세요.");
+  const wrong = parts.find((p) => !valid(p));
+  if (wrong) throw new Error(`1부터 99까지의 정수만 쓸 수 있습니다: ${wrong}`);
+  const search = current.kind === "search";
+  if (search && !valid($("target").value)) throw new Error("찾을 값을 1부터 99 사이로 적어 주세요.");
+  return {
+    algorithm: current.key,
+    numbers: parts.map(Number),
+    target: search ? Number($("target").value) : null,
+  };
+}
+
+async function load() {
+  stop();
+  fromStart = false;
+  clearChallenge();
+  const id = ++runId;
+  $("form-error").textContent = "";
+  try {
+    const next = readInput();
+    const keys = mode === "compare" ? [current.key, rival().key] : [current.key];
+    const results = await Promise.all(keys.map(async (algorithm) =>
+      (await (await post("/api/run", { ...next, algorithm })).json()).steps));
+    if (id !== runId) return; // 그사이 다른 알고리즘을 골랐다면 버린다
+    input = next;
+    panels.forEach((p, i) => { p.steps = results[i] || []; });
+    total = Math.max(...results.map((s) => s.length));
+    $("seek").max = total - 1;
+    show(0);
+    if (mode === "challenge") startChallenge();
+  } catch (e) {
+    if (id === runId) $("form-error").textContent = e.message;
+  }
+}
+
+function select(key) {
+  const kindChanged = current?.kind !== byKey(key).kind;
+  current = byKey(key);
+  total = 0; // 새 단계가 올 때까지 이전 단계로 조작하지 못하게 한다
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.key === key);
+  $("target-field").hidden = current.kind !== "search";
+  $("main").dataset.kind = current.kind;
+
+  // 상대는 같은 종류 중에서만 고른다. 고를 수 있으면 이전 선택을 유지한다
+  const others = algorithms.filter((a) => a.kind === current.kind && a.key !== key);
+  const before = $("rival").value;
+  $("rival").replaceChildren(...others.map((a) => new Option(a.name, a.key)));
+  if (others.some((a) => a.key === before)) $("rival").value = before;
+  else if (kindChanged && others.some((a) => a.key === "quick")) $("rival").value = "quick";
+
+  $("name").textContent = current.name;
+  panels[0].root.querySelector(".panel-name").textContent = current.name;
+  $("summary").textContent = current.summary;
+  $("code").replaceChildren(...current.code.split("\n").map((line) => el("span", "", line)));
+  const c = current.complexity;
+  const rows = [["최선", c.best], ["평균", c.average], ["최악", c.worst], ["추가 메모리", c.space]];
+  $("complexity").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v)]));
+  resetQuiz();
+  load();
+}
+
+function setMode(next) {
+  mode = next;
+  total = 0;
+  $("main").dataset.mode = mode;
+  for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
+  $("result").hidden = true;
+  $("tabs").hidden = mode === "agent";
+  if (mode !== "agent") return load();
+  stop();
+  clearChallenge();
+  runId++; // 오고 있던 단계는 버린다
+}
+
+// ---------- 그리기와 재생 ----------
+
+const pace = () => 1650 - $("speed").value * 150; // 한 단계에 머무는 시간(ms)
+
+function makeBar() {
+  const bar = el("div");
+  const block = el("div", "block");
+  block.append(el("span"));
+  bar.append(block, el("small"));
+  return bar;
+}
+
+/** 두 블록이 서로를 뛰어넘어 자리를 바꾼다. 화면 순서는 바로 바뀌고, 움직임만 나중에 따라온다. */
+function swapBars(box, i, j, duration) {
+  const [a, b] = [box.children[i], box.children[j]];
+  const gap = b.offsetLeft - a.offsetLeft;
+  const mark = document.createComment("");
+  a.replaceWith(mark);
+  b.replaceWith(a);
+  mark.replaceWith(b);
+  if (!duration) return;
+  const hop = (node, from, height) => node.firstChild.animate([
+    { transform: `translate(${from}px, 0)` },
+    { transform: `translate(${from / 2}px, ${height}px)` },
+    { transform: "translate(0, 0)" },
+  ], { duration, easing: "ease-in-out" });
+  hop(a, -gap, -70);
+  hop(b, gap, -25);
+}
+
+function draw(panel, s, duration) {
+  const box = panel.bars;
+  // 빠르게 넘기면 남은 움직임을 끝내고 제자리에서 다시 시작한다
+  for (const bar of box.children) for (const move of bar.getAnimations({ subtree: true })) move.cancel();
+  if (box.children.length !== s.array.length) {
+    box.replaceChildren(...s.array.map(makeBar));
+    panel.shown = null;
+    box.classList.toggle("many", s.array.length > 10);
+  }
+  const changed = panel.shown ? s.array.flatMap((v, k) => (v === panel.shown[k] ? [] : [k])) : [];
+  const [i, j] = changed;
+  if (changed.length === 2 && s.array[i] === panel.shown[j] && s.array[j] === panel.shown[i]) {
+    swapBars(box, i, j, duration);
+  } else if (duration) {
+    for (const k of changed) {
+      box.children[k].firstChild.animate([
+        { transform: "translateY(-120px)", opacity: 0 },
+        { transform: "translateY(0)", opacity: 1 },
+      ], { duration: duration * 0.7, easing: "ease-in" });
+    }
+  }
+  panel.shown = s.array;
+
+  s.array.forEach((value, k) => {
+    const bar = box.children[k];
+    const role = s.marks[k];
+    const done = s.done.includes(k);
+    const out = s.active && (k < s.active[0] || k > s.active[1]) && !done;
+    bar.className = `bar ${role || (done ? "done" : "")} ${out ? "out" : ""} ${value < 16 ? "low" : ""}`;
+    const block = bar.firstChild;
+    block.style.height = `calc((100% - 74px) * ${value / 99} + 6px)`;
+    block.firstChild.textContent = value;
+    bar.lastChild.textContent = ROLE[role] || (done ? "확정" : k);
+  });
+  box.setAttribute("aria-label", `배열: ${s.array.join(", ")}`);
+  panel.message.textContent = s.message;
+  panel.counts.textContent = `비교 ${s.counts.compare}번`
+    + (current.kind === "sort" ? ` · 쓰기 ${s.counts.write}번` : "");
+}
+
+function show(i) {
+  if (!total) return;
+  const before = index;
+  index = Math.max(0, Math.min(i, total - 1));
+  // 한 단계씩 움직일 때만 블록이 뛴다
+  const oneStep = Math.abs(index - before) === 1 && !game.calm.matches;
+  const duration = oneStep ? Math.min(450, (mode === "challenge" ? CHALLENGE_PACE : pace()) * 0.8) : 0;
+  for (const p of panels) {
+    // 먼저 끝난 쪽은 마지막 단계에서 기다린다
+    if (p.steps.length) draw(p, p.steps[Math.min(index, p.steps.length - 1)], duration);
+  }
+  $("count").textContent = `${index + 1} / ${total}단계`;
+  $("seek").value = index;
+  const now = panels[0].steps[Math.min(index, panels[0].steps.length - 1)];
+  // 도전 중에는 코드 강조가 답을 알려 주므로 끈다
+  [...$("code").children].forEach((node, k) => node.classList.toggle("now", mode !== "challenge" && k === now.line - 1));
+  $("first").disabled = $("prev").disabled = index === 0;
+  $("next").disabled = index === total - 1;
+  if (index === before + 1) {
+    const roles = Object.values(now.marks);
+    if (index === total - 1) game.sound("finish");
+    else if (roles.includes("swap")) game.sound("move");
+    else if (roles.includes("compare")) game.sound("compare");
+  }
+  showResult();
+}
+
+function showResult() {
+  const finished = mode === "compare" && index === total - 1;
+  $("result").hidden = !finished;
+  if (!finished) return;
+  const names = [current.name, rival().name];
+  const last = panels.map((p) => p.steps.at(-1).counts);
+  const kinds = [["compare", "비교 횟수"]];
+  if (current.kind === "sort") kinds.push(["write", "쓰기 횟수"]);
+  $("result").replaceChildren(
+    el("h2", "", "결과"),
+    ...kinds.map(([key, label]) => {
+      const values = last.map((c) => c[key]);
+      const max = Math.max(...values, 1);
+      const group = el("div", "race");
+      const winner = values[0] === values[1] ? "두 알고리즘이 같습니다"
+        : `${names[values[0] < values[1] ? 0 : 1]} 쪽이 ${Math.abs(values[0] - values[1])}번 적습니다`;
+      group.append(el("h3", "", `${label}: ${winner}`), ...values.map((value, k) => {
+        const row = el("div", "race-row");
+        const track = el("div", "track");
+        const bar = el("i");
+        bar.style.width = `${(value / max) * 100}%`;
+        track.append(bar);
+        row.append(el("span", "", names[k]), track, el("b", "", value));
+        return row;
+      }));
+      return group;
+    }),
+    el("p", "", current.kind === "sort"
+      ? "자리 바꾸기 한 번은 쓰기 2번이고, 같은 자리끼리 바꾸는 경우도 코드대로 셉니다. 처음 배열의 순서와 길이에 따라 결과가 달라지니 숫자를 바꿔 다시 겨뤄 보세요."
+      : "이진 탐색은 정렬된 배열에서만 쓸 수 있습니다. 미리 정렬하는 데 드는 횟수는 여기에 넣지 않았습니다."),
+  );
+}
+
+function stop() {
+  clearTimeout(timer);
+  timer = null;
+  $("play").textContent = "재생";
+}
+
+function tick() {
+  timer = setTimeout(() => {
+    show(index + 1);
+    if (index < total - 1) return tick();
+    stop();
+    if (fromStart && mode === "watch") game.watched(current.key);
+  }, pace());
+}
+
+function toggle() {
+  if (timer) return stop();
+  if (!total) return;
+  if (index === total - 1) show(0);
+  if (index === 0) fromStart = true;
+  $("play").textContent = "멈춤";
+  tick();
+}
+
+function move(i) {
+  stop();
+  fromStart = false;
+  show(i);
+}
+
+// ---------- 도전 ----------
+
+const CHALLENGE_PACE = 550;
+let run = null; // 진행 중인 도전 { hearts, points, combo, waiting }
+
+function clearChallenge() {
+  run = null;
+  $("prompt").textContent = "";
+  $("choices").replaceChildren();
+}
+
+function startChallenge() {
+  run = { hearts: 3, points: 0, combo: 0, waiting: null };
+  $("prompt").textContent = "알고리즘이 다음에 할 행동을 맞혀 보세요.";
+  showStatus();
+  advance();
+}
+
+function showStatus() {
+  $("hearts").textContent = "♥".repeat(run.hearts) + "♡".repeat(3 - run.hearts);
+  $("hearts").setAttribute("aria-label", `남은 하트 ${run.hearts}개`);
+  $("points").textContent = `${run.points}점`;
+  $("combo").textContent = run.combo >= 2 ? `${run.combo}연속!` : "";
+  const left = panels[0].steps.slice(index).filter((s) => s.ask).length;
+  $("left").textContent = left ? `남은 질문 ${left}개` : "";
+}
+
+function choiceButtons(labels, onPick) {
+  $("choices").replaceChildren(...labels.map((label, k) => {
+    const b = el("button", "", label);
+    b.type = "button";
+    b.addEventListener("click", () => onPick(k));
+    return b;
+  }));
+}
+
+/** 질문이 있는 단계가 나올 때까지 한 단계씩 진행한다. */
+function advance() {
+  const { ask } = panels[0].steps[index];
+  if (ask) {
+    run.waiting = ask;
+    $("prompt").textContent = ask.prompt;
+    choiceButtons(ask.choices, answerChallenge);
+    return;
+  }
+  if (index === total - 1) return finishChallenge();
+  timer = setTimeout(() => { show(index + 1); advance(); }, CHALLENGE_PACE);
+}
+
+function goOn() {
+  $("choices").replaceChildren();
+  $("prompt").textContent = "";
+  show(index + 1);
+  showStatus();
+  advance();
+}
+
+function answerChallenge(k) {
+  const ask = run?.waiting;
+  if (!ask || k >= ask.choices.length) return;
+  run.waiting = null;
+  const right = k === ask.answer;
+  [...$("choices").children].forEach((b, n) => {
+    b.disabled = true;
+    if (n === ask.answer) b.classList.add("right");
+    else if (n === k) b.classList.add("wrong");
+  });
+  if (right) {
+    run.combo++;
+    run.points += 10 + Math.min(run.combo - 1, 10);
+    game.sound("right");
+    game.combo(run.combo);
+    showStatus();
+    timer = setTimeout(goOn, CHALLENGE_PACE);
+    return;
+  }
+  run.combo = 0;
+  run.hearts--;
+  game.sound("wrong");
+  showStatus();
+  $("prompt").textContent = `정답은 "${ask.choices[ask.answer]}"입니다. ${ask.why}`;
+  if (run.hearts) {
+    const next = el("button", "main", "계속");
+    next.type = "button";
+    next.addEventListener("click", goOn);
+    $("choices").append(next);
+    next.focus();
+  } else {
+    $("prompt").textContent += " 하트를 모두 잃었습니다.";
+    endButtons();
+  }
+}
+
+function endButtons() {
+  choiceButtons(["다시 도전", "구경하기로 보기"], (k) => (k ? setMode("watch") : load()));
+  $("choices").firstChild.classList.add("main");
+}
+
+function finishChallenge() {
+  showStatus();
+  $("prompt").textContent = `성공! ${"★".repeat(run.hearts)}${"☆".repeat(3 - run.hearts)} ${run.points}점을 얻었습니다.`;
+  endButtons();
+  game.confetti();
+  game.cleared(current.key, run.points, run.hearts);
+}
+
+// ---------- AI 도우미 ----------
+
+function bubble(kind, text) {
+  const p = el("p", kind, text);
+  $("log").append(p);
+  $("log").scrollTop = $("log").scrollHeight;
+  return p;
+}
+
+function setBusy(busy) {
+  for (const b of document.querySelectorAll(".chat button")) b.disabled = busy;
+}
+
+async function ask(question) {
+  if (!total) return;
+  stop();
+  setBusy(true);
+  bubble("user", question);
+  const reply = bubble("assistant", "생각하는 중…");
+  let answer = "";
+  try {
+    const res = await post("/api/chat", { ...input, step: index, question, history });
+    await readEvents(res, (event) => {
+      answer += event.text;
+      reply.textContent = answer;
+      $("log").scrollTop = $("log").scrollHeight;
+    });
+    if (!answer) throw new Error("답변을 받지 못했습니다. 다시 물어봐 주세요.");
+    history = [...history, { role: "user", content: question }, { role: "assistant", content: answer.slice(0, 8000) }].slice(-20);
+  } catch (e) {
+    if (!answer) reply.remove();
+    bubble("error", e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ---------- AI 퀴즈 ----------
+
+let quizId = 0;
+let asked = [];
+let score = { right: 0, solved: 0 };
+
+function resetQuiz() {
+  quizId++; // 오고 있던 문제는 버린다
+  asked = [];
+  score = { right: 0, solved: 0 };
+  $("quiz").replaceChildren();
+  $("quiz-status").textContent = `${current.name} 문제를 냅니다. AI가 만든 문제라 틀릴 수 있습니다.`;
+  $("quiz-next").textContent = "문제 받기";
+  $("quiz-next").disabled = false;
+}
+
+async function nextQuiz() {
+  const id = ++quizId;
+  $("quiz-next").disabled = true;
+  $("quiz").replaceChildren(el("p", "", "문제를 만드는 중…"));
+  try {
+    const quiz = await (await post("/api/quiz", { algorithm: current.key, asked })).json();
+    if (id !== quizId) return;
+    asked = [...asked, quiz.question.slice(0, 500)].slice(-5);
+    showQuiz(quiz);
+  } catch (e) {
+    if (id !== quizId) return;
+    $("quiz").replaceChildren(el("p", "error", e.message));
+    $("quiz-next").disabled = false;
+  }
+}
+
+function showQuiz(quiz) {
+  const buttons = quiz.choices.map((choice, k) => {
+    const b = el("button", "", choice);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      const right = k === quiz.answer;
+      score.solved++;
+      if (right) score.right++;
+      game.sound(right ? "right" : "wrong");
+      game.quiz(right);
+      buttons.forEach((other, n) => {
+        other.disabled = true;
+        if (n === quiz.answer) { other.classList.add("right"); other.textContent += " (정답)"; }
+        else if (n === k) { other.classList.add("wrong"); other.textContent += " (내 답)"; }
+      });
+      $("quiz").append(el("p", "explain", `${right ? "맞았습니다." : "아쉽지만 틀렸습니다."} ${quiz.explanation}`));
+      $("quiz-status").textContent = `${score.solved}문제 중 ${score.right}문제를 맞혔습니다.`;
+      $("quiz-next").disabled = false;
+      $("quiz-next").focus();
+    });
+    return b;
+  });
+  $("quiz-next").textContent = "다음 문제";
+  $("quiz").replaceChildren(el("p", "ask", quiz.question), ...buttons);
+}
+
+// ---------- 시작 ----------
+
+for (const b of $("modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
+$("rival").addEventListener("change", () => { total = 0; load(); });
+$("quiz-next").addEventListener("click", nextQuiz);
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, select, dialog")) return;
+  if (mode === "challenge") {
+    if (/^[1-3]$/.test(e.key)) answerChallenge(Number(e.key) - 1);
+    return;
+  }
+  if (e.key === "ArrowLeft") move(index - 1);
+  else if (e.key === "ArrowRight") move(index + 1);
+  else if (e.key === " " && !e.target.closest("button")) toggle();
+  else return;
+  e.preventDefault();
+});
+$("inputs").addEventListener("submit", (e) => { e.preventDefault(); load(); });
+$("random").addEventListener("click", () => {
+  const numbers = Array.from({ length: 10 }, () => 1 + Math.floor(Math.random() * 99));
+  $("numbers").value = numbers.join(", ");
+  $("target").value = numbers[Math.floor(Math.random() * numbers.length)];
+  load();
+});
+$("first").addEventListener("click", () => move(0));
+$("prev").addEventListener("click", () => move(index - 1));
+$("next").addEventListener("click", () => move(index + 1));
+$("play").addEventListener("click", toggle);
+$("seek").addEventListener("input", (e) => move(Number(e.target.value)));
+$("ask").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const question = $("question").value.trim();
+  if (!question) return;
+  $("question").value = "";
+  ask(question);
+});
+for (const b of $("suggest").children) b.addEventListener("click", () => ask(b.textContent));
+
+(async () => {
+  try {
+    algorithms = await (await fetch("/api/algorithms")).json();
+  } catch {
+    $("form-error").textContent = "서버에 연결하지 못했습니다. 서버를 켠 뒤 새로고침해 주세요.";
+    return;
+  }
+  $("tabs").replaceChildren(...algorithms.map((a) => {
+    const b = el("button", "", a.name);
+    b.type = "button";
+    b.dataset.key = a.key;
+    b.addEventListener("click", () => select(a.key));
+    return b;
+  }));
+  $("modes").firstElementChild.setAttribute("aria-pressed", true);
+  select("bubble");
+  startAgent();
+})();
+</script>
+<script>
+// 실험 Agent 화면: 문제 → 계획 승인 → Agent 작업 → 결과 검증. 도구와 검증은 모두 서버(agent.py)에 있다.
+{
+  const STORE = "algorithm-steps-experiments";
+  const TOOL_NAMES = {
+    make_array: "배열 만들기", run_algorithm: "알고리즘 실행", compare_algorithms: "두 알고리즘 비교", submit_answer: "답 제출",
+  };
+  const CHECKER = window.standalone ? "프로그램" : "서버"; // 답을 다시 실행해 검증하는 쪽
+  const name = (key) => byKey(key)?.name ?? key;
+  let goal = "";
+  let plan = null; // 승인을 기다리는 계획
+  let abort = null; // 진행 중인 요청을 멈추는 단추용
+
+  // ---------- 그리기 도우미 ----------
+
+  function button(label, onClick, main = false) {
+    const b = el("button", main ? "main" : "", label);
+    b.type = "button";
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function buttons(...items) {
+    const row = el("div", "buttons");
+    row.append(...items);
+    return row;
+  }
+
+  function list(tag, items) {
+    const node = el(tag);
+    node.append(...items.map((text) => el("li", "", text)));
+    return node;
+  }
+
+  function setStep(n) {
+    [...$("agent-steps").children].forEach((li, i) => {
+      li.className = i === n ? "now" : i < n ? "past" : "";
+      if (i === n) li.setAttribute("aria-current", "step");
+      else li.removeAttribute("aria-current");
+    });
+  }
+
+  function clear() {
+    for (const id of ["plan", "agent-log", "agent-result"]) $(id).replaceChildren();
+    $("agent-status").textContent = "";
+  }
+
+  function fail(message) {
+    $("agent-status").textContent = "";
+    $("agent-result").replaceChildren(el("p", "card error", message));
+  }
+
+  const inputText = (r) => `[${r.numbers.join(", ")}]${r.target ? `에서 ${r.target} 찾기` : ""}`;
+  const countText = (check) => check.counts.map((c) => `${c.name} ${c.value}번`).join(", ");
+
+  // ---------- 1. 문제 → 2. 계획 ----------
+
+  async function makePlan(feedback) {
+    if (abort) return;
+    const old = plan;
+    plan = null;
+    clear();
+    setStep(1);
+    $("agent-status").textContent = "계획을 세우는 중…";
+    abort = new AbortController();
+    try {
+      const res = await post("/api/agent/plan", { goal, feedback, plan_id: feedback ? old?.plan_id : null }, abort.signal);
+      const answer = await res.json();
+      if (!answer.possible) {
+        setStep(0);
+        fail(`이 목표는 실험할 수 없습니다. ${answer.reason}`);
+        return;
+      }
+      plan = answer;
+      showPlan();
+    } catch (e) {
+      setStep(0);
+      fail(e.message);
+    } finally {
+      abort = null;
+    }
+  }
+
+  function showPlan() {
+    $("agent-status").textContent = "아직 아무것도 실행하지 않았습니다. 계획을 보고 결정해 주세요.";
+    const card = el("div", "card");
+    const dl = el("dl");
+    const add = (label, node, className = "") => {
+      const dd = el("dd", className);
+      dd.append(node);
+      dl.append(el("dt", "", label), dd);
+    };
+    add("목표", goal, "goal");
+    add("완료 조건", plan.condition, "goal");
+    add("순서", list("ol", plan.steps));
+    add("쓸 도구", list("ul", Object.entries(plan.tools).map(([key, text]) => `${TOOL_NAMES[key]}: ${text}`)));
+    add("한도", `AI를 최대 ${plan.max_turns}번 부릅니다. 그 안에 못 찾으면 멈춥니다.`);
+
+    const edit = el("form");
+    const label = el("label", "grow", "고칠 점이 있으면 적어 주세요");
+    const input = el("input");
+    input.id = "plan-feedback";
+    input.maxLength = 300;
+    input.required = true;
+    input.autocomplete = "off";
+    input.placeholder = "예: 숫자를 10개로, 차이는 5번 이상으로";
+    label.append(input);
+    const send = el("button", "", "고쳐서 다시 계획");
+    edit.append(label, send);
+    edit.addEventListener("submit", (e) => { e.preventDefault(); makePlan(input.value.trim()); });
+
+    card.append(el("h2", "", "이 계획대로 실험할까요?"), dl,
+      buttons(button("승인하고 시작", approve, true), button("거절", reject)), edit);
+    $("plan").replaceChildren(card);
+  }
+
+  function reject() {
+    plan = null;
+    clear();
+    setStep(0);
+    $("agent-status").textContent = "계획을 거절했습니다. 아무것도 실행하지 않았습니다.";
+  }
+
+  // ---------- 3. 작업 ----------
+
+  function logEvent(event) {
+    const li = el("li");
+    if (event.type === "tool") {
+      const input = event.input;
+      li.append(el("b", "", TOOL_NAMES[event.name] ?? event.name));
+      if (input.why) li.append(el("span", "", input.why));
+      if (event.output.error) {
+        li.className = "fail";
+        li.append(el("span", "", event.output.error));
+      } else if (event.name === "make_array") {
+        li.append(el("span", "", `결과: ${inputText(event.output)}`));
+      } else {
+        const counts = event.name === "run_algorithm" ? { [input.algorithm]: event.output } : event.output;
+        li.append(el("span", "", `입력: ${inputText(input)}`), el("span", "", `결과: ${Object.entries(counts)
+          .map(([key, c]) => `${name(key)} 비교 ${c.compare}번, 쓰기 ${c.write}번`).join(" / ")}`));
+      }
+    } else {
+      li.className = event.ok ? "pass" : "fail";
+      li.append(el("b", "", `${CHECKER} 검증 ${event.ok ? "통과" : "실패"}`),
+        el("span", "", `제출: ${inputText(event)}`),
+        el("span", "", `다시 실행한 ${event.metric}: ${countText(event)}${event.length_ok ? "" : " (배열 길이가 조건과 다릅니다)"}`));
+    }
+    $("agent-log").append(li);
+    li.scrollIntoView({ block: "nearest" });
+  }
+
+  async function approve() {
+    if (abort || !plan) return;
+    const approved = plan;
+    plan = null;
+    setStep(2);
+    $("plan").replaceChildren(el("p", "card", `승인한 완료 조건: ${approved.condition}`));
+    $("agent-status").textContent = "Agent가 실험하고 있습니다…";
+    abort = new AbortController();
+    const { signal } = abort;
+    $("agent-result").replaceChildren(buttons(button("멈추기", () => abort?.abort())));
+    let done = null;
+    try {
+      const res = await post("/api/agent/run", { plan_id: approved.plan_id }, signal);
+      await readEvents(res, (event) => {
+        if (event.type === "done") done = event;
+        else logEvent(event);
+      });
+      if (!done) throw new Error("작업이 중간에 끊겼습니다. 다시 시도해 주세요.");
+      finish(approved, done);
+    } catch (e) {
+      fail(signal.aborted ? "사용자가 작업을 멈췄습니다." : e.message);
+    } finally {
+      abort = null;
+    }
+  }
+
+  // ---------- 4. 결과 검증과 저장 승인 ----------
+
+  function finish(approved, done) {
+    setStep(3);
+    $("agent-status").textContent = "";
+    if (!done.ok) return fail(`목표를 이루지 못했습니다. ${done.text}`);
+    game.sound("finish");
+    game.confetti();
+    const record = {
+      goal, condition: approved.condition, algorithm: approved.algorithm, rival: approved.rival,
+      numbers: done.numbers, target: done.target, counts: countText(done.check), text: done.text,
+    };
+    const card = el("div", "card");
+    const dl = el("dl");
+    for (const [label, text] of [["찾은 배열", inputText(record)], ["완료 조건", record.condition],
+      [`${CHECKER === "서버" ? "서버가" : "프로그램이"} 잰 ${done.check.metric}`, record.counts], ["Agent의 설명", record.text]]) {
+      dl.append(el("dt", "", label), el("dd", "", text));
+    }
+    const actions = buttons(
+      button("승인하고 기록에 저장", () => { save(record); actions.replaceChildren(playButton(record), el("span", "", "기록에 저장했습니다.")); }, true),
+      playButton(record),
+      button("저장하지 않기", () => actions.replaceChildren(playButton(record), el("span", "", "저장하지 않았습니다."))),
+    );
+    card.append(el("h2", "", "목표를 이뤘습니다. 이 결과를 저장할까요?"), dl,
+      el("p", "", "횟수는 알고리즘을 직접 실행해 잰 값이고, 설명은 AI가 쓴 글이라 틀릴 수 있습니다."), actions);
+    $("agent-result").replaceChildren(card);
+  }
+
+  const playButton = (record) => button("블록으로 직접 보기", () => play(record));
+
+  function play(record) {
+    $("numbers").value = record.numbers.join(", ");
+    if (record.target) $("target").value = record.target;
+    const compare = record.rival !== "none";
+    setMode(compare ? "compare" : "watch");
+    select(record.algorithm);
+    if (compare) {
+      $("rival").value = record.rival;
+      load();
+    }
+    scrollTo(0, 0);
+  }
+
+  // ---------- 저장한 기록 ----------
+
+  function valid(r) {
+    return r && typeof r.goal === "string" && typeof r.condition === "string" && typeof r.counts === "string"
+      && byKey(r.algorithm) && (r.rival === "none" || byKey(r.rival)?.kind === byKey(r.algorithm).kind)
+      && Array.isArray(r.numbers) && r.numbers.every(Number.isInteger);
+  }
+
+  let records = [];
+
+  function store() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(records));
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 방문 동안만 보여 준다
+    }
+    showRecords();
+  }
+
+  function save(record) {
+    records = [record, ...records].slice(0, 20);
+    store();
+  }
+
+  function showRecords() {
+    if (!records.length) return $("records").replaceChildren();
+    const card = el("div", "card");
+    card.append(el("h2", "", "승인한 실험 기록"), ...records.map((r) => {
+      const row = el("div", "record");
+      row.append(el("b", "", r.goal), el("span", "", r.condition), el("span", "", `${inputText(r)} → ${r.counts}`),
+        buttons(playButton(r), button("지우기", () => { records = records.filter((x) => x !== r); store(); })));
+      return row;
+    }));
+    $("records").replaceChildren(card);
+  }
+
+  // app.js가 알고리즘 목록을 받은 뒤 부른다
+  window.startAgent = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE));
+      records = Array.isArray(saved) ? saved.filter(valid) : [];
+    } catch {
+      records = [];
+    }
+    showRecords();
+  };
+
+  setStep(0);
+  $("goal-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (abort) return;
+    goal = $("goal").value.trim();
+    if (goal) makePlan();
+  });
+  for (const b of $("goal-examples").children) {
+    b.addEventListener("click", () => { $("goal").value = b.textContent; $("goal").focus(); });
+  }
+}
+</script>
+</body>
+</html>
