@@ -1,0 +1,17 @@
+# Render 배포 설정. Render의 Blueprint로 이 저장소를 연결하면 그대로 적용된다.
+services:
+  - type: web
+    name: algorithm-visualizer
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/algorithms
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: AI_LIMIT # 공개 서버에서는 AI 사용 횟수를 제한한다
+        value: "on"
+      - key: GEMINI_API_KEY # 값은 Render 화면에서 직접 입력한다
+        sync: false
