@@ -1,15 +1,17 @@
 """알고리즘 시각화 웹 서버. 실행: python app.py"""
 import json
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import algorithms
+import limits
 import tutor
 
 BASE = Path(__file__).parent
@@ -18,6 +20,7 @@ STATIC = BASE / "static"
 load_dotenv(BASE / ".env")  # GEMINI_API_KEY를 읽는다
 
 app = FastAPI(title="알고리즘 시각화")
+limiter = limits.Limiter()
 
 Value = Annotated[int, Field(ge=1, le=99)]
 Numbers = Annotated[list[Value], Field(min_length=2, max_length=16)]
@@ -41,6 +44,25 @@ class ChatRequest(RunRequest):
     history: list[ChatMessage] = Field(default=[], max_length=20)
 
 
+class QuizRequest(BaseModel):
+    algorithm: AlgorithmKey
+    asked: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=5)
+
+
+def limit_ai(request: Request):
+    """공개 서버(AI_LIMIT=on)에서만 AI 사용 횟수를 센다."""
+    if os.environ.get("AI_LIMIT") != "on":
+        return
+    # 배포 서버 앞에는 중계 서버가 있어서, 방문자 주소는 이 헤더에 담겨 온다.
+    # 헤더는 꾸며 낼 수 있으므로 하루 전체 제한이 마지막 안전장치다.
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    visitor = forwarded or (request.client.host if request.client else "unknown")
+    try:
+        limiter.use(visitor)
+    except limits.LimitExceeded as e:
+        raise HTTPException(429, str(e)) from e
+
+
 def run_or_422(req):
     try:
         return algorithms.run(req.algorithm, req.numbers, req.target)
@@ -61,7 +83,7 @@ def run_algorithm(req: RunRequest):
     return {"steps": run_or_422(req)}
 
 
-@app.post("/api/chat")
+@app.post("/api/chat", dependencies=[Depends(limit_ai)])
 def chat(req: ChatRequest):
     """답변을 한 줄에 JSON 하나씩(NDJSON) 보낸다."""
     steps = run_or_422(req)
@@ -84,6 +106,14 @@ def chat(req: ChatRequest):
             yield json.dumps({"error": str(e)}, ensure_ascii=False) + "\n"
 
     return StreamingResponse(events(), media_type="application/x-ndjson")
+
+
+@app.post("/api/quiz", dependencies=[Depends(limit_ai)])
+def quiz(req: QuizRequest) -> tutor.Quiz:
+    try:
+        return tutor.make_quiz(req.algorithm, req.asked)
+    except tutor.TutorError as e:
+        raise HTTPException(503, str(e)) from e
 
 
 @app.get("/")
