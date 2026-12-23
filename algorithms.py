@@ -6,6 +6,7 @@
 - done: 위치가 확정된 인덱스 목록
 - active: 지금 살펴보는 구간 [시작, 끝]. 없으면 None
 - line: CODE에서 강조할 줄 번호(1부터)
+- counts: 지금까지의 비교 횟수(compare)와 배열에 값을 쓴 횟수(write)
 - message: 단계 설명
 """
 import re
@@ -24,15 +25,21 @@ def fix_josa(message):
     return re.sub(r"(\d)(\]?)(을|은|이|와|과)\((를|는|가|과|와)\)", choose, message)
 
 
-def step(array, line, message, marks=None, done=(), active=None):
+def step(array, counts, line, message, marks=None, done=(), active=None):
     return {
         "array": list(array),
         "marks": dict(marks or {}),
         "done": sorted(done),
         "active": list(active) if active else None,
         "line": line,
+        "counts": dict(counts),
         "message": fix_josa(message),
     }
+
+
+def new_counts():
+    """비교는 값끼리(탐색은 찾는 값과) 견준 횟수다. 자리 바꾸기 한 번은 쓰기 2번으로 센다."""
+    return {"compare": 0, "write": 0}
 
 
 # ---------- 정렬 ----------
@@ -51,23 +58,26 @@ BUBBLE_CODE = """def bubble_sort(a):
 
 def bubble_sort(numbers):
     a = list(numbers)
+    c = new_counts()
     n = len(a)
     done = set()
     for end in range(n - 1, 0, -1):
         swapped = False
         for i in range(end):
-            yield step(a, 5, f"{a[i]}와(과) {a[i + 1]}을(를) 비교합니다.",
+            c["compare"] += 1
+            yield step(a, c, 5, f"{a[i]}와(과) {a[i + 1]}을(를) 비교합니다.",
                        {i: "compare", i + 1: "compare"}, done)
             if a[i] > a[i + 1]:
                 a[i], a[i + 1] = a[i + 1], a[i]
                 swapped = True
-                yield step(a, 6, f"왼쪽이 더 크므로 {a[i]}와(과) {a[i + 1]}의 자리를 바꿨습니다.",
+                c["write"] += 2
+                yield step(a, c, 6, f"왼쪽이 더 크므로 {a[i]}와(과) {a[i + 1]}의 자리를 바꿨습니다.",
                            {i: "swap", i + 1: "swap"}, done)
         done.add(end)
         if not swapped:
-            yield step(a, 9, "한 번도 바꾸지 않았으니 이미 정렬된 상태입니다.", done=range(n))
+            yield step(a, c, 9, "한 번도 바꾸지 않았으니 이미 정렬된 상태입니다.", done=range(n))
             break
-    yield step(a, 10, "정렬이 끝났습니다.", done=range(n))
+    yield step(a, c, 10, "정렬이 끝났습니다.", done=range(n))
 
 
 SELECTION_CODE = """def selection_sort(a):
@@ -82,20 +92,23 @@ SELECTION_CODE = """def selection_sort(a):
 
 def selection_sort(numbers):
     a = list(numbers)
+    c = new_counts()
     n = len(a)
     for start in range(n - 1):
         done = range(start)
         smallest = start
         for i in range(start + 1, n):
-            yield step(a, 5, f"{a[i]}이(가) 현재 최솟값 {a[smallest]}보다 작은지 비교합니다.",
+            c["compare"] += 1
+            yield step(a, c, 5, f"{a[i]}이(가) 현재 최솟값 {a[smallest]}보다 작은지 비교합니다.",
                        {smallest: "pivot", i: "compare"}, done)
             if a[i] < a[smallest]:
                 smallest = i
-                yield step(a, 6, f"새로운 최솟값은 {a[i]}입니다.", {i: "pivot"}, done)
+                yield step(a, c, 6, f"새로운 최솟값은 {a[i]}입니다.", {i: "pivot"}, done)
         a[start], a[smallest] = a[smallest], a[start]
-        yield step(a, 7, f"최솟값 {a[start]}을(를) {start}번 자리에 놓았습니다.",
+        c["write"] += 2
+        yield step(a, c, 7, f"최솟값 {a[start]}을(를) {start}번 자리에 놓았습니다.",
                    {start: "swap", smallest: "swap"}, done)
-    yield step(a, 8, "정렬이 끝났습니다.", done=range(n))
+    yield step(a, c, 8, "정렬이 끝났습니다.", done=range(n))
 
 
 INSERTION_CODE = """def insertion_sort(a):
@@ -109,21 +122,24 @@ INSERTION_CODE = """def insertion_sort(a):
 
 def insertion_sort(numbers):
     a = list(numbers)
+    c = new_counts()
     n = len(a)
     for i in range(1, n):
         j = i
-        yield step(a, 3, f"{a[i]}을(를) 왼쪽의 정렬된 구간에 끼워 넣습니다.",
+        yield step(a, c, 3, f"{a[i]}을(를) 왼쪽의 정렬된 구간에 끼워 넣습니다.",
                    {i: "pivot"}, active=(0, i))
         while j > 0:
-            yield step(a, 4, f"{a[j - 1]}이(가) {a[j]}보다 큰지 비교합니다.",
+            c["compare"] += 1
+            yield step(a, c, 4, f"{a[j - 1]}이(가) {a[j]}보다 큰지 비교합니다.",
                        {j - 1: "compare", j: "pivot"}, active=(0, i))
             if a[j - 1] <= a[j]:
                 break
             a[j - 1], a[j] = a[j], a[j - 1]
-            yield step(a, 5, f"{a[j]}이(가) 더 크므로 오른쪽으로 한 칸 밀었습니다.",
+            c["write"] += 2
+            yield step(a, c, 5, f"{a[j]}이(가) 더 크므로 오른쪽으로 한 칸 밀었습니다.",
                        {j - 1: "pivot", j: "swap"}, active=(0, i))
             j -= 1
-    yield step(a, 7, "정렬이 끝났습니다.", done=range(n))
+    yield step(a, c, 7, "정렬이 끝났습니다.", done=range(n))
 
 
 MERGE_CODE = """def merge_sort(a, lo=0, hi=None):
@@ -145,30 +161,34 @@ MERGE_CODE = """def merge_sort(a, lo=0, hi=None):
 
 def merge_sort(numbers):
     a = list(numbers)
+    c = new_counts()
     n = len(a)
 
     def sort(lo, hi):
         if lo >= hi:
             return
         mid = (lo + hi) // 2
-        yield step(a, 6, f"{lo}~{hi}번 구간을 {lo}~{mid}번과 {mid + 1}~{hi}번으로 나눕니다.",
+        yield step(a, c, 6, f"{lo}~{hi}번 구간을 {lo}~{mid}번과 {mid + 1}~{hi}번으로 나눕니다.",
                    active=(lo, hi))
         yield from sort(lo, mid)
         yield from sort(mid + 1, hi)
         left, right = a[lo:mid + 1], a[mid + 1:hi + 1]
-        yield step(a, 9, f"정렬된 두 묶음 {left}와(과) {right}을(를) 합칩니다.", active=(lo, hi))
+        yield step(a, c, 9, f"정렬된 두 묶음 {left}와(과) {right}을(를) 합칩니다.", active=(lo, hi))
         for k in range(lo, hi + 1):
+            if left and right:
+                c["compare"] += 1
             if not right or (left and left[0] <= right[0]):
                 a[k] = left.pop(0)
                 line, side = 12, "왼쪽"
             else:
                 a[k] = right.pop(0)
                 line, side = 14, "오른쪽"
-            yield step(a, line, f"{side} 묶음의 {a[k]}을(를) {k}번 자리에 적었습니다.",
+            c["write"] += 1
+            yield step(a, c, line, f"{side} 묶음의 {a[k]}을(를) {k}번 자리에 적었습니다.",
                        {k: "swap"}, active=(lo, hi))
 
     yield from sort(0, n - 1)
-    yield step(a, 15, "정렬이 끝났습니다.", done=range(n))
+    yield step(a, c, 15, "정렬이 끝났습니다.", done=range(n))
 
 
 QUICK_CODE = """def quick_sort(a, lo=0, hi=None):
@@ -190,6 +210,7 @@ QUICK_CODE = """def quick_sort(a, lo=0, hi=None):
 
 def quick_sort(numbers):
     a = list(numbers)
+    c = new_counts()
     n = len(a)
     done = set()
 
@@ -200,26 +221,29 @@ def quick_sort(numbers):
             done.add(lo)
             return
         pivot = a[hi]
-        yield step(a, 6, f"구간의 마지막 값 {pivot}을(를) 기준(피벗)으로 정합니다.",
+        yield step(a, c, 6, f"구간의 마지막 값 {pivot}을(를) 기준(피벗)으로 정합니다.",
                    {hi: "pivot"}, done, (lo, hi))
         p = lo
         for i in range(lo, hi):
-            yield step(a, 9, f"{a[i]}이(가) 기준 {pivot}보다 작은지 비교합니다.",
+            c["compare"] += 1
+            yield step(a, c, 9, f"{a[i]}이(가) 기준 {pivot}보다 작은지 비교합니다.",
                        {hi: "pivot", i: "compare"}, done, (lo, hi))
             if a[i] < pivot:
                 a[i], a[p] = a[p], a[i]
-                yield step(a, 10, f"기준보다 작은 {a[p]}을(를) 왼쪽 {p}번 자리로 보냈습니다.",
+                c["write"] += 2
+                yield step(a, c, 10, f"기준보다 작은 {a[p]}을(를) 왼쪽 {p}번 자리로 보냈습니다.",
                            {hi: "pivot", i: "swap", p: "swap"}, done, (lo, hi))
                 p += 1
         a[p], a[hi] = a[hi], a[p]
         done.add(p)
-        yield step(a, 12, f"기준 {pivot}의 자리가 {p}번으로 확정됐습니다.",
+        c["write"] += 2
+        yield step(a, c, 12, f"기준 {pivot}의 자리가 {p}번으로 확정됐습니다.",
                    {p: "swap"}, done, (lo, hi))
         yield from sort(lo, p - 1)
         yield from sort(p + 1, hi)
 
     yield from sort(0, n - 1)
-    yield step(a, 15, "정렬이 끝났습니다.", done=range(n))
+    yield step(a, c, 15, "정렬이 끝났습니다.", done=range(n))
 
 
 # ---------- 탐색 ----------
@@ -233,13 +257,15 @@ LINEAR_CODE = """def linear_search(a, target):
 
 def linear_search(numbers, target):
     a = list(numbers)
+    c = new_counts()
     for i, value in enumerate(a):
-        yield step(a, 3, f"{i}번 값 {value}이(가) {target}인지 확인합니다.",
+        c["compare"] += 1
+        yield step(a, c, 3, f"{i}번 값 {value}이(가) {target}인지 확인합니다.",
                    {i: "compare"}, active=(i, len(a) - 1))
         if value == target:
-            yield step(a, 4, f"{target}을(를) {i}번 자리에서 찾았습니다.", {i: "found"})
+            yield step(a, c, 4, f"{target}을(를) {i}번 자리에서 찾았습니다.", {i: "found"})
             return
-    yield step(a, 5, f"끝까지 확인했지만 {target}은(는) 없습니다.")
+    yield step(a, c, 5, f"끝까지 확인했지만 {target}은(는) 없습니다.")
 
 
 BINARY_CODE = """def binary_search(a, target):
@@ -257,15 +283,17 @@ BINARY_CODE = """def binary_search(a, target):
 
 def binary_search(numbers, target):
     a = sorted(numbers)  # 이진 탐색은 정렬된 배열에서만 동작한다
+    c = new_counts()
     left, right = 0, len(a) - 1
-    yield step(a, 2, "이진 탐색은 정렬된 배열이 필요해서, 먼저 오름차순으로 정렬해 두었습니다.",
+    yield step(a, c, 2, "이진 탐색은 정렬된 배열이 필요해서, 먼저 오름차순으로 정렬해 두었습니다.",
                active=(left, right))
     while left <= right:
         mid = (left + right) // 2
-        yield step(a, 5, f"가운데 {mid}번 값 {a[mid]}을(를) {target}과(와) 비교합니다.",
+        c["compare"] += 1
+        yield step(a, c, 5, f"가운데 {mid}번 값 {a[mid]}을(를) {target}과(와) 비교합니다.",
                    {mid: "compare"}, active=(left, right))
         if a[mid] == target:
-            yield step(a, 6, f"{target}을(를) {mid}번 자리에서 찾았습니다.", {mid: "found"})
+            yield step(a, c, 6, f"{target}을(를) {mid}번 자리에서 찾았습니다.", {mid: "found"})
             return
         if a[mid] < target:
             message, line = f"{a[mid]}은(는) {target}보다 작으니 왼쪽 절반을 버립니다.", 8
@@ -274,8 +302,8 @@ def binary_search(numbers, target):
             message, line = f"{a[mid]}은(는) {target}보다 크니 오른쪽 절반을 버립니다.", 10
             right = mid - 1
         # 남은 구간이 없으면 빈 구간이므로 active를 표시하지 않는다
-        yield step(a, line, message, active=(left, right) if left <= right else None)
-    yield step(a, 11, f"남은 구간이 없습니다. {target}은(는) 배열에 없습니다.")
+        yield step(a, c, line, message, active=(left, right) if left <= right else None)
+    yield step(a, c, 11, f"남은 구간이 없습니다. {target}은(는) 배열에 없습니다.")
 
 
 def _info(name, kind, func, code, summary, best, average, worst, space):

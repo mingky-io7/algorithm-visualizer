@@ -109,3 +109,27 @@ def test_fix_josa(raw, expected):
 def test_messages_have_no_raw_josa(key):
     for s in run(key, [4, 2, 8, 6], 5):
         assert "(" not in s["message"].replace("기준(피벗)", "")
+
+
+@pytest.mark.parametrize("key, numbers, target, compare, write", [
+    ("bubble", [1, 2, 3, 4], None, 3, 0),  # 한 바퀴만 돌고 끝난다
+    ("bubble", [3, 2, 1], None, 3, 6),  # 세 번 비교, 세 번 교환
+    ("selection", [3, 2, 1], None, 3, 4),  # 비교 2+1, 교환 2번
+    ("insertion", [1, 2, 3, 4], None, 3, 0),
+    ("insertion", [3, 2, 1], None, 3, 6),
+    ("merge", [1, 2, 3, 4], None, 4, 8),  # 1+1+2번 비교, 4칸씩 두 층
+    ("quick", [1, 2, 3], None, 3, 10),  # 비교 2+1, 제자리 교환까지 5번
+    ("linear", [4, 5, 6], 6, 3, 0),
+    ("binary", [1, 2, 3], 2, 1, 0),
+])
+def test_counts_match_hand_calculation(key, numbers, target, compare, write):
+    assert run(key, numbers, target)[-1]["counts"] == {"compare": compare, "write": write}
+
+
+@pytest.mark.parametrize("key", ALGORITHMS)
+def test_counts_never_decrease(key):
+    steps = run(key, CASES[-1], 5)
+    assert steps[0]["counts"]["write"] == 0
+    for before, after in zip(steps, steps[1:]):
+        assert after["counts"]["compare"] >= before["counts"]["compare"]
+        assert after["counts"]["write"] >= before["counts"]["write"]
